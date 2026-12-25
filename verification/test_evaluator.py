@@ -3,6 +3,7 @@ import sys
 import unittest
 from pathlib import Path
 
+sys.dont_write_bytecode = True
 RUNNER_DIR = Path(__file__).resolve().parent.parent / "public" / "runner"
 sys.path.insert(0, str(RUNNER_DIR))
 

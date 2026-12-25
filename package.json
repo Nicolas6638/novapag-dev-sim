@@ -8,8 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "verify:tickets": "tsx verification/dump_tickets.ts | python3 verification/verify_tickets.py",
-    "verify:evaluator": "python3 -m unittest verification/test_evaluator.py -v"
+    "verify:tickets": "tsx verification/dump_tickets.ts | PYTHONDONTWRITEBYTECODE=1 python3 verification/verify_tickets.py",
+    "verify:evaluator": "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest verification/test_evaluator.py -v"
   },
   "dependencies": {
     "@codemirror/lang-python": "^6.1.6",

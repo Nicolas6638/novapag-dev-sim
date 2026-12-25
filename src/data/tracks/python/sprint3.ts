@@ -117,6 +117,7 @@ class CarteiraDigital:
           'h = c.historico()\n' +
           'if isinstance(h, list):\n' +
           '    h.append({"tipo": "saque", "valor": 999.0})\n' +
+          'if len(h) > 0:\n' +
           '    h[0]["valor"] = 0.0\n' +
           'assert_eq(len(c.historico()), 1)\n' +
           'assert_eq(c.historico()[0]["valor"], 50.0)'

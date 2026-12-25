@@ -80,4 +80,71 @@ describe('App integration smoke flow', () => {
     expect(screen.getByText(/Sprint 2 bloqueada \(trava rígida\)/i)).toBeInTheDocument();
     expect(screen.getByText('NP-201').closest('button')).toBeDisabled();
   });
+
+  it('does not overwrite corrupted localStorage entry on initial mount', () => {
+    const rawCorrupted = '{"schemaVersion":2,"future":"data"}';
+    window.localStorage.setItem('novapag-dev-sim:state', rawCorrupted);
+    render(<App />);
+    expect(screen.getByText(/backup salvo localmente estava inválido/i)).toBeInTheDocument();
+    expect(window.localStorage.getItem('novapag-dev-sim:state')).toBe(rawCorrupted);
+  });
+
+  it('cancels in-flight evaluation when importing a backup JSON', async () => {
+    const deferred: { resolve?: (val: RawEvaluationResponse) => void } = {};
+    mockRun.mockImplementationOnce(
+      () =>
+        new Promise<RawEvaluationResponse>((resolve) => {
+          deferred.resolve = resolve;
+        }),
+    );
+
+    render(<App />);
+    fireEvent.click(screen.getByText('NP-101'));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Abrir PR/i })).toBeEnabled();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Abrir PR/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Backup/i }));
+
+    // Export current state via textarea paste import while PR is still pending
+    const freshBackup = window.localStorage.getItem('novapag-dev-sim:state')!;
+    const parsed = JSON.parse(freshBackup);
+    parsed.tracks.python.ticketProgress['NP-101'].draftCode = '# importado\n';
+    parsed.tracks.python.ticketProgress['NP-101'].prAttempts = 0;
+
+    fireEvent.change(screen.getByPlaceholderText(/Ou cole aqui o JSON/i), {
+      target: { value: JSON.stringify(parsed) },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Restaurar JSON colado/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Fechar backup/i }));
+
+    // Resolve stale in-flight evaluation after import
+    deferred.resolve?.({
+      requestId: 'stale',
+      status: 'ok',
+      stdout: '',
+      stderr: '',
+      tests: [],
+      findings: [],
+      totalDurationMs: 5,
+    });
+    await new Promise((r) => setTimeout(r, 950));
+
+    const saved = JSON.parse(window.localStorage.getItem('novapag-dev-sim:state')!);
+    expect(saved.tracks.python.ticketProgress['NP-101'].draftCode).toBe('# importado\n');
+    expect(saved.tracks.python.ticketProgress['NP-101'].prAttempts).toBe(0);
+  });
+
+  it('handles rejected runner.run() gracefully without crashing', async () => {
+    mockRun.mockRejectedValueOnce(new Error('Falha no worker'));
+    render(<App />);
+    fireEvent.click(screen.getByText('NP-101'));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Rodar Testes/i })).toBeEnabled();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Rodar Testes/i }));
+    expect(await screen.findByText(/Falha no worker/i)).toBeInTheDocument();
+  });
 });

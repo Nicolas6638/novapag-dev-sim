@@ -481,6 +481,7 @@ def evaluate_submission(payload: dict[str, Any]) -> dict[str, Any]:
         }
 
     assert tree is not None
+    compiled_user = compile(tree, USER_FILENAME, "exec")
     findings = _run_review_rules(tree, namespace, review_rules, mode)
     outcomes: list[dict[str, Any]] = []
 
@@ -492,9 +493,15 @@ def evaluate_submission(payload: dict[str, Any]) -> dict[str, Any]:
         test_code = str(test.get("code", ""))
         max_duration_ms = test.get("maxDurationMs")
 
-        # Build an isolated shallow copy of user module bindings per test so helpers
-        # never leak test variables back into another test.
-        test_ns: dict[str, Any] = dict(namespace)
+        # Execute user module in a fresh namespace per test to isolate module-level globals.
+        fresh_ns: dict[str, Any] = {"__builtins__": _make_safe_builtins(), "__name__": "__main__"}
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                exec(compiled_user, fresh_ns)
+        except BaseException:
+            fresh_ns = dict(namespace)
+
+        test_ns: dict[str, Any] = dict(fresh_ns)
         test_ns["assert_eq"] = _assert_eq
         test_ns["assert_no_mutation"] = _assert_no_mutation
         test_ns["assert_raises"] = _assert_raises

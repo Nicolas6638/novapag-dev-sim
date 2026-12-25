@@ -103,4 +103,28 @@ describe('persistence', () => {
     expect(loaded.warning).toBeUndefined();
     expect(loaded.state.tracks.python.currentSprint).toBe(1);
   });
+
+  it('rejects malformed status, out-of-range hintsUsed, bad sprint arrays, and invalid lastEvaluation', () => {
+    const base = createInitialState(mockTrack);
+
+    const badStatus = structuredClone(base);
+    (badStatus.tracks.python.ticketProgress['NP-101'] as unknown as { status: string }).status = 'hacked';
+    expect(importStateJson(JSON.stringify(badStatus), mockTrack).ok).toBe(false);
+
+    const badHints = structuredClone(base);
+    badHints.tracks.python.ticketProgress['NP-101'].hintsUsed = 99;
+    expect(importStateJson(JSON.stringify(badHints), mockTrack).ok).toBe(false);
+
+    const badSprintArray = structuredClone(base);
+    (badSprintArray.tracks.python.sprintReviewsSeen as unknown[]).push('not-a-sprint');
+    expect(importStateJson(JSON.stringify(badSprintArray), mockTrack).ok).toBe(false);
+
+    const badEval = structuredClone(base);
+    (badEval.tracks.python.ticketProgress['NP-101'] as unknown as { lastEvaluation: unknown }).lastEvaluation = {
+      mode: 'pr',
+      approved: true,
+    };
+    const res = importStateJson(JSON.stringify(badEval), mockTrack);
+    expect(res.ok).toBe(false);
+  });
 });

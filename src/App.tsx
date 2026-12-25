@@ -45,7 +45,7 @@ function delay(ms: number): Promise<void> {
 
 export default function App() {
   const initialLoad = useMemo(() => loadGameState(pythonTrack), []);
-  const [state, dispatch] = useReducer(gameReducer, initialLoad.state);
+  const [state, rawDispatch] = useReducer(gameReducer, initialLoad.state);
   const [storageWarning, setStorageWarning] = useState<string | null>(
     initialLoad.warning ?? null,
   );
@@ -57,6 +57,12 @@ export default function App() {
 
   const runnerRef = useRef<PythonRunnerClient | null>(null);
   const runEpochRef = useRef(0);
+  const canPersistRef = useRef(!initialLoad.warning);
+
+  const dispatch = useCallback((action: Parameters<typeof rawDispatch>[0]) => {
+    canPersistRef.current = true;
+    rawDispatch(action);
+  }, []);
 
   const initRunner = useCallback(() => {
     runnerRef.current?.dispose();
@@ -83,6 +89,7 @@ export default function App() {
   }, [initRunner]);
 
   useEffect(() => {
+    if (!canPersistRef.current) return;
     saveGameState(state);
   }, [state]);
 
@@ -187,6 +194,37 @@ export default function App() {
           ticketId: ticket.id,
           evaluation: adapted,
         });
+      } catch (err) {
+        if (epoch !== runEpochRef.current) return;
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Erro inesperado ao executar o motor Python.';
+        const failedAdapted = adaptEvaluation(
+          {
+            requestId: `err-${epoch}`,
+            status: 'runtime_error',
+            stdout: '',
+            stderr: '',
+            traceback: message,
+            tests: [],
+            findings: [
+              {
+                id: 'runner-rejection',
+                severity: 'blocking',
+                message,
+              },
+            ],
+            totalDurationMs: 0,
+          },
+          mode,
+          ticket.tier,
+        );
+        dispatch({
+          type: 'RECORD_EVALUATION',
+          ticketId: ticket.id,
+          evaluation: failedAdapted,
+        });
       } finally {
         if (epoch === runEpochRef.current) {
           setPipelinePreview(null);
@@ -194,7 +232,7 @@ export default function App() {
         }
       }
     },
-    [selectedTicket, selectedTicketProgress],
+    [selectedTicket, selectedTicketProgress, dispatch],
   );
 
   const handleOpenTicket = useCallback((ticketId: string) => {
@@ -202,14 +240,17 @@ export default function App() {
     setPipelinePreview(null);
     setIsRunning(false);
     dispatch({ type: 'OPEN_TICKET', ticketId });
-  }, []);
+  }, [dispatch]);
 
   const handleImport = useCallback((raw: string) => {
     const res = importStateJson(raw, pythonTrack);
     if (!res.ok) return res;
+    runEpochRef.current += 1;
+    setPipelinePreview(null);
+    setIsRunning(false);
     dispatch({ type: 'IMPORT_STATE', state: res.state });
     return { ok: true as const };
-  }, []);
+  }, [dispatch]);
 
   return (
     <div className="flex h-full min-h-screen flex-col bg-[#0d1117] text-[#e6edf3]">

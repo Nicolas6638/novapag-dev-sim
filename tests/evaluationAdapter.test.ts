@@ -174,4 +174,84 @@ describe('createPythonRunner timeout & respawn', () => {
     expect(recovered.status).toBe('ok');
     runner.dispose();
   });
+
+  it('clears rejected initPromise so retry init() succeeds', async () => {
+    let attempt = 0;
+    const workers: FakeWorker[] = [];
+    const runner = createPythonRunner({
+      workerFactory: () => {
+        attempt += 1;
+        const currentAttempt = attempt;
+        const w = new FakeWorker((msg, self) => {
+          if (msg.type === 'init') {
+            queueMicrotask(() => {
+              if (currentAttempt === 1) {
+                self.emit({ type: 'error', message: 'Offline' });
+              } else {
+                self.emit({ type: 'ready' });
+              }
+            });
+          }
+        });
+        workers.push(w);
+        return w as unknown as Worker;
+      },
+    });
+
+    await expect(runner.init()).rejects.toThrow('Offline');
+    expect(workers[0].terminated).toBe(true);
+    await expect(runner.init()).resolves.toBeUndefined();
+    expect(workers.length).toBe(2);
+    runner.dispose();
+  });
+
+  it('resolves concurrent pending requests cleanly on timeout without cascading respawns', async () => {
+    const workers: FakeWorker[] = [];
+    const runner = createPythonRunner({
+      timeoutMs: 40,
+      workerFactory: () => {
+        const w = new FakeWorker((msg, self) => {
+          if (msg.type === 'init') {
+            queueMicrotask(() => self.emit({ type: 'ready' }));
+          }
+        });
+        workers.push(w);
+        return w as unknown as Worker;
+      },
+    });
+
+    await runner.init();
+    const p1 = runner.run({ code: 'while True: pass', tests: [], mode: 'local', reviewRules: [] });
+    const p2 = runner.run({ code: 'x = 1', tests: [], mode: 'local', reviewRules: [] });
+
+    const [r1, r2] = await Promise.all([p1, p2]);
+    expect(r1.status).toBe('timeout');
+    expect(r2.status).toBe('runtime_error');
+    expect(workers.length).toBe(2);
+    runner.dispose();
+  });
+});
+
+describe('evaluationAdapter timeout diagnostics for Senior', () => {
+  it('preserves performance budget message when QA fails due to Tempo excedido', () => {
+    const raw = baseRaw({
+      tests: [
+        {
+          id: 'qa-2',
+          label: 'Alta carga',
+          scenario: '15.000 requisições com capacidade 100',
+          hidden: true,
+          passed: false,
+          expected: '<= 400 ms',
+          actual: '920.5 ms',
+          message: 'Tempo excedido: levou 920.5 ms (limite de 400 ms). Otimize a complexidade do algoritmo.',
+          durationMs: 920.5,
+        },
+      ],
+    });
+    const adapted = adaptEvaluation(raw, 'pr', 'Sênior');
+    expect(adapted.qaTests[0].message).toContain('Tempo excedido');
+    expect(adapted.qaTests[0].expected).toBe('<= 400 ms');
+    expect(adapted.qaTests[0].actual).toBe('920.5 ms');
+  });
 });

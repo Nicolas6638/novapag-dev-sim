@@ -14,18 +14,67 @@ function isValidSprintNumber(value: unknown): value is 1 | 2 | 3 | 4 {
   return value === 1 || value === 2 || value === 3 || value === 4;
 }
 
+const VALID_COLUMN_STATUSES = new Set([
+  'backlog',
+  'todo',
+  'in_progress',
+  'in_review',
+  'production',
+]);
+const VALID_PIPELINE_STATUSES = new Set(['idle', 'running', 'passed', 'warning', 'failed']);
+const VALID_EVAL_STATUSES = new Set(['ok', 'syntax_error', 'runtime_error', 'timeout']);
+
+function isFiniteNonNegInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
+function isValidAdaptedEvaluation(raw: unknown): boolean {
+  if (!isRecord(raw)) return false;
+  if (raw.mode !== 'local' && raw.mode !== 'pr') return false;
+  if (typeof raw.status !== 'string' || !VALID_EVAL_STATUSES.has(raw.status)) return false;
+  if (typeof raw.stdout !== 'string' || typeof raw.stderr !== 'string') return false;
+  if (typeof raw.cleanCodeEligible !== 'boolean' || typeof raw.approved !== 'boolean') return false;
+  if (typeof raw.totalDurationMs !== 'number' || !Number.isFinite(raw.totalDurationMs)) return false;
+  if (
+    !Array.isArray(raw.localTests) ||
+    !Array.isArray(raw.qaTests) ||
+    !Array.isArray(raw.blockingComments) ||
+    !Array.isArray(raw.suggestionComments)
+  ) {
+    return false;
+  }
+  if (!isRecord(raw.pipeline)) return false;
+  for (const key of ['lint', 'unit', 'qa', 'review']) {
+    const val = raw.pipeline[key];
+    if (typeof val !== 'string' || !VALID_PIPELINE_STATUSES.has(val)) return false;
+  }
+  return true;
+}
+
 function validateTrackProgress(raw: unknown): TrackProgressState | null {
   if (!isRecord(raw)) return null;
   if (!isValidSprintNumber(raw.currentSprint)) return null;
-  if (!Array.isArray(raw.sprintReviewsSeen)) return null;
+  if (!Array.isArray(raw.sprintReviewsSeen) || !raw.sprintReviewsSeen.every(isValidSprintNumber)) {
+    return null;
+  }
   if (!isRecord(raw.ticketProgress)) return null;
-  if (!Array.isArray(raw.incidentAlertedSprints)) return null;
+  if (
+    !Array.isArray(raw.incidentAlertedSprints) ||
+    !raw.incidentAlertedSprints.every(isValidSprintNumber)
+  ) {
+    return null;
+  }
 
   for (const tp of Object.values(raw.ticketProgress)) {
     if (!isRecord(tp)) return null;
-    if (typeof tp.status !== 'string' || typeof tp.draftCode !== 'string') return null;
-    if (typeof tp.hintsUsed !== 'number' || typeof tp.prAttempts !== 'number') return null;
+    if (typeof tp.status !== 'string' || !VALID_COLUMN_STATUSES.has(tp.status)) return null;
+    if (typeof tp.draftCode !== 'string') return null;
+    if (!isFiniteNonNegInt(tp.hintsUsed) || tp.hintsUsed > 3) return null;
+    if (!isFiniteNonNegInt(tp.prAttempts)) return null;
     if (typeof tp.cleanCodeEarned !== 'boolean' || typeof tp.firstTryApproved !== 'boolean') {
+      return null;
+    }
+    if (tp.lastEvaluation !== undefined && !isValidAdaptedEvaluation(tp.lastEvaluation)) {
       return null;
     }
   }

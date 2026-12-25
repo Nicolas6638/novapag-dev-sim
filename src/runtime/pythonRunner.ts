@@ -122,6 +122,13 @@ export function createPythonRunner(options: {
             'Falha ao carregar o motor Python. Verifique sua conexão e tente novamente.';
           if (!settled) {
             settled = true;
+            w.onmessage = null;
+            w.onerror = null;
+            w.terminate();
+            if (worker === w) {
+              worker = null;
+              initPromise = null;
+            }
             setStatus('error', msg);
             reject(new Error(msg));
             return;
@@ -158,6 +165,13 @@ export function createPythonRunner(options: {
         const msg = ev.message || 'Erro inesperado no Web Worker do Python.';
         if (!settled) {
           settled = true;
+          w.onmessage = null;
+          w.onerror = null;
+          w.terminate();
+          if (worker === w) {
+            worker = null;
+            initPromise = null;
+          }
           setStatus('error', msg);
           reject(new Error(msg));
         } else {
@@ -180,6 +194,9 @@ export function createPythonRunner(options: {
   };
 
   const terminateAndRespawn = () => {
+    clearPendingWithError(
+      'Execução cancelada: outra tarefa excedeu o tempo limite e o motor Python foi reiniciado.',
+    );
     if (worker) {
       worker.onmessage = null;
       worker.onerror = null;

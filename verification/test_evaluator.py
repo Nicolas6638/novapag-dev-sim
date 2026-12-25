@@ -292,6 +292,57 @@ class TestPyEvaluator(unittest.TestCase):
         self.assertEqual(parsed["requestId"], "req-json")
         self.assertTrue(parsed["tests"][0]["passed"])
 
+    def test_isolates_mutable_module_globals_between_tests_in_same_run(self):
+        res = evaluate_submission(
+            {
+                "requestId": "req-iso",
+                "mode": "pr",
+                "code": (
+                    "STATE = []\n"
+                    "def add(x):\n"
+                    "    STATE.append(x)\n"
+                    "    return list(STATE)\n"
+                ),
+                "tests": [
+                    {"id": "t1", "label": "first", "scenario": "s1", "hidden": False, "code": "assert_eq(add(1), [1])"},
+                    {"id": "t2", "label": "second", "scenario": "s2", "hidden": False, "code": "assert_eq(add(2), [2])"},
+                ],
+                "reviewRules": [],
+            }
+        )
+        self.assertTrue(res["tests"][0]["passed"])
+        self.assertTrue(res["tests"][1]["passed"], f"Expected clean module global per test, got: {res['tests'][1]}")
+
+    def test_np301_qa1_catches_shallow_tuple_history_mutation(self):
+        import subprocess
+        root = Path(__file__).resolve().parent.parent
+        dumped = subprocess.check_output(
+            ["npx", "tsx", "verification/dump_tickets.ts"],
+            cwd=str(root),
+            text=True,
+        )
+        tickets = json.loads(dumped)
+        np301 = next(t for t in tickets if t["id"] == "NP-301")
+        qa1 = next(t for t in np301["hiddenTests"] if t["id"] == "qa-1")
+
+        leaky_code = (
+            "class SaldoInsuficienteError(Exception):\n    pass\n"
+            "class CarteiraDigital:\n"
+            "    def __init__(self, titular: str, saldo_inicial: float = 0.0) -> None:\n"
+            "        self._saldo = saldo_inicial\n"
+            "        self._hist = []\n"
+            "    @property\n    def saldo(self) -> float:\n        return self._saldo\n"
+            "    def depositar(self, valor: float) -> None:\n"
+            "        self._saldo += valor\n"
+            "        self._hist.append({'tipo': 'deposito', 'valor': valor})\n"
+            "    def sacar(self, valor: float) -> None:\n        pass\n"
+            "    def historico(self):\n        return tuple(self._hist)\n"
+        )
+        res = evaluate_submission(
+            {"requestId": "req-np301", "mode": "pr", "code": leaky_code, "tests": [qa1], "reviewRules": []}
+        )
+        self.assertFalse(res["tests"][0]["passed"], "Expected NP-301 qa-1 to catch shallow tuple mutation!")
+
 
 if __name__ == "__main__":
     unittest.main()

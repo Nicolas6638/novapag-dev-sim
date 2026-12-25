@@ -36,6 +36,9 @@ function redactQaOutcome(outcome: RawTestOutcome, tier: RankTier): RawTestOutcom
   if (tier === 'Estagiário' || tier === 'Júnior') {
     return outcome;
   }
+  if (outcome.message?.startsWith('Tempo excedido:')) {
+    return outcome;
+  }
   // Pleno/Sênior receive scenario diagnostics instead of full raw expected/actual dumps.
   const sanitizedMessage = outcome.scenario
     ? `Cenário que falhou no QA: ${outcome.scenario}. Revise os casos de borda e invariantes.`

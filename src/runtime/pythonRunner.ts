@@ -36,11 +36,10 @@ interface PendingRequest {
 const DEFAULT_TIMEOUT_MS = 4000;
 
 function resolveEvaluatorUrl(): string {
-  const base = import.meta.env?.BASE_URL ?? '/';
-  if (typeof window !== 'undefined' && window.location?.origin) {
-    return new URL(`${base}runner/py_evaluator.py`, window.location.origin).href;
+  if (typeof window !== 'undefined' && window.location?.href) {
+    return new URL('runner/py_evaluator.py', window.location.href).href;
   }
-  return '/runner/py_evaluator.py';
+  return 'runner/py_evaluator.py';
 }
 
 function defaultWorkerFactory(): Worker {

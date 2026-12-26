@@ -192,4 +192,52 @@ describe('stateReducer & progressSelectors', () => {
     expect(computeTrackStats(track, state.tracks.python).rank).toBe('Júnior');
     expect(computeTrackStats(track, state.tracks.python).incidentsResolved).toBe(1);
   });
+
+  it('handles RPG campaign start, strict mission acceptance, idempotent choices with trust clamp, and outro/mute toggles', () => {
+    const track = makeMockTrack();
+    const reducer = createGameReducer(track);
+    let state = createInitialState(track);
+
+    expect(state.schemaVersion).toBe(2);
+    expect(state.rpg.started).toBe(false);
+
+    state = reducer(state, {
+      type: 'START_NEW_CAMPAIGN',
+      playerName: '  Lucas  ',
+      avatarId: 'dev_emerald',
+    });
+    expect(state.rpg.started).toBe(true);
+    expect(state.rpg.playerName).toBe('Lucas');
+    expect(state.rpg.avatarId).toBe('dev_emerald');
+    expect(state.activeView).toBe('rpg');
+
+    // Locked sprint/incident mission cannot be accepted
+    const unchanged = reducer(state, { type: 'ACCEPT_STORY_MISSION', ticketId: 'NP-201' });
+    expect(unchanged.rpg.acceptedTicketIds).toEqual([]);
+    const lockedInc = reducer(state, { type: 'ACCEPT_STORY_MISSION', ticketId: 'NP-105' });
+    expect(lockedInc.rpg.acceptedTicketIds).toEqual([]);
+
+    // Unlocked mission moves todo -> in_progress without leaving rpg view
+    state = reducer(state, { type: 'ACCEPT_STORY_MISSION', ticketId: 'NP-101' });
+    expect(state.activeView).toBe('rpg');
+    expect(state.rpg.acceptedTicketIds).toEqual(['NP-101']);
+    expect(state.tracks.python.ticketProgress['NP-101'].status).toBe('in_progress');
+
+    // Choice updates trust once (idempotent) and clamps to [0, 100]
+    state = reducer(state, { type: 'RECORD_STORY_CHOICE', choiceKey: 'c1', choiceId: 'opt_a', trustDelta: 50 });
+    expect(state.rpg.squadTrust).toBe(100);
+    state = reducer(state, { type: 'RECORD_STORY_CHOICE', choiceKey: 'c1', choiceId: 'opt_b', trustDelta: -40 });
+    expect(state.rpg.squadTrust).toBe(100);
+    expect(state.rpg.choicesMade['c1']).toBe('opt_a');
+
+    state = reducer(state, { type: 'MARK_CHAPTER_INTRO_SEEN', chapter: 1 });
+    state = reducer(state, { type: 'MARK_CHAPTER_INTRO_SEEN', chapter: 1 });
+    expect(state.rpg.seenChapterIntros).toEqual([1]);
+
+    state = reducer(state, { type: 'MARK_MISSION_OUTRO_SEEN', ticketId: 'NP-101' });
+    expect(state.rpg.seenMissionOutros).toEqual(['NP-101']);
+
+    state = reducer(state, { type: 'TOGGLE_MUTE' });
+    expect(state.rpg.muted).toBe(true);
+  });
 });

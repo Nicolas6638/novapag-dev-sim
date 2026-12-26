@@ -1,6 +1,8 @@
 import type {
   AdaptedEvaluation,
+  AvatarId,
   GameState,
+  RpgProgressState,
   TicketProgress,
   TrackDefinition,
   TrackId,
@@ -24,7 +26,29 @@ export type GameAction =
   | { type: 'DISMISS_DAILY' }
   | { type: 'CLOSE_SPRINT_REVIEW' }
   | { type: 'IMPORT_STATE'; state: GameState }
-  | { type: 'RESET_CAREER' };
+  | { type: 'RESET_CAREER' }
+  | { type: 'START_NEW_CAMPAIGN'; playerName: string; avatarId: AvatarId }
+  | { type: 'CONTINUE_CAMPAIGN' }
+  | { type: 'RETURN_TO_TITLE' }
+  | { type: 'MARK_CHAPTER_INTRO_SEEN'; chapter: 1 | 2 | 3 | 4 }
+  | { type: 'ACCEPT_STORY_MISSION'; ticketId: string }
+  | { type: 'RECORD_STORY_CHOICE'; choiceKey: string; choiceId: string; trustDelta: number }
+  | { type: 'MARK_MISSION_OUTRO_SEEN'; ticketId: string }
+  | { type: 'TOGGLE_MUTE' };
+
+export function createDefaultRpgState(): RpgProgressState {
+  return {
+    started: false,
+    playerName: 'Dev',
+    avatarId: 'dev_cyan',
+    squadTrust: 60,
+    acceptedTicketIds: [],
+    seenChapterIntros: [],
+    seenMissionOutros: [],
+    choicesMade: {},
+    muted: false,
+  };
+}
 
 function createEmptyTrackProgress(track: TrackDefinition): TrackProgressState {
   const ticketProgress: Record<string, TicketProgress> = {};
@@ -59,12 +83,13 @@ export function createInitialState(track: TrackDefinition): GameState {
   } as Record<TrackId, TrackProgressState>;
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     activeTrackId: track.id,
-    activeView: 'board',
+    activeView: 'rpg',
     activeChannelId: track.channels[0]?.id ?? 'geral',
     selectedTicketId: null,
     tracks,
+    rpg: createDefaultRpgState(),
     pendingSprintReview: null,
     lastSavedAt: new Date().toISOString(),
   };
@@ -310,6 +335,140 @@ export function createGameReducer(track: TrackDefinition) {
 
       case 'RESET_CAREER':
         return createInitialState(track);
+
+      case 'START_NEW_CAMPAIGN': {
+        const fresh = createInitialState(track);
+        const cleanName = action.playerName.trim().slice(0, 24) || 'Dev';
+        return {
+          ...fresh,
+          activeView: 'rpg',
+          rpg: {
+            ...fresh.rpg,
+            started: true,
+            playerName: cleanName,
+            avatarId: action.avatarId,
+          },
+          lastSavedAt: now(),
+        };
+      }
+
+      case 'CONTINUE_CAMPAIGN':
+        return {
+          ...state,
+          activeView: 'rpg',
+          rpg: {
+            ...state.rpg,
+            started: true,
+          },
+          lastSavedAt: now(),
+        };
+
+      case 'RETURN_TO_TITLE':
+        return {
+          ...state,
+          activeView: 'rpg',
+          rpg: {
+            ...state.rpg,
+            started: false,
+          },
+          lastSavedAt: now(),
+        };
+
+      case 'MARK_CHAPTER_INTRO_SEEN': {
+        if (state.rpg.seenChapterIntros.includes(action.chapter)) {
+          return state;
+        }
+        return {
+          ...state,
+          rpg: {
+            ...state.rpg,
+            seenChapterIntros: [...state.rpg.seenChapterIntros, action.chapter],
+          },
+          lastSavedAt: now(),
+        };
+      }
+
+      case 'ACCEPT_STORY_MISSION': {
+        const ticket = findTicket(action.ticketId);
+        if (!ticket) return state;
+        const sprintTickets = track.tickets.filter(
+          (t) => t.sprintNumber === ticket.sprintNumber,
+        );
+        if (!isTicketUnlocked(ticket, progress, sprintTickets)) {
+          return state;
+        }
+        const current = progress.ticketProgress[ticket.id];
+        if (!current) return state;
+        const nextStatus =
+          current.status === 'todo' || current.status === 'backlog'
+            ? 'in_progress'
+            : current.status;
+        const acceptedTicketIds = state.rpg.acceptedTicketIds.includes(ticket.id)
+          ? state.rpg.acceptedTicketIds
+          : [...state.rpg.acceptedTicketIds, ticket.id];
+
+        return updateTrack(
+          {
+            ...progress,
+            ticketProgress: {
+              ...progress.ticketProgress,
+              [ticket.id]: {
+                ...current,
+                status: nextStatus,
+              },
+            },
+          },
+          {
+            rpg: {
+              ...state.rpg,
+              acceptedTicketIds,
+            },
+          },
+        );
+      }
+
+      case 'RECORD_STORY_CHOICE': {
+        if (action.choiceKey in state.rpg.choicesMade) {
+          return state;
+        }
+        const nextTrust = Math.max(0, Math.min(100, state.rpg.squadTrust + action.trustDelta));
+        return {
+          ...state,
+          rpg: {
+            ...state.rpg,
+            squadTrust: nextTrust,
+            choicesMade: {
+              ...state.rpg.choicesMade,
+              [action.choiceKey]: action.choiceId,
+            },
+          },
+          lastSavedAt: now(),
+        };
+      }
+
+      case 'MARK_MISSION_OUTRO_SEEN': {
+        if (state.rpg.seenMissionOutros.includes(action.ticketId)) {
+          return state;
+        }
+        return {
+          ...state,
+          rpg: {
+            ...state.rpg,
+            seenMissionOutros: [...state.rpg.seenMissionOutros, action.ticketId],
+          },
+          lastSavedAt: now(),
+        };
+      }
+
+      case 'TOGGLE_MUTE':
+        return {
+          ...state,
+          rpg: {
+            ...state.rpg,
+            muted: !state.rpg.muted,
+          },
+          lastSavedAt: now(),
+        };
 
       default:
         return state;

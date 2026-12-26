@@ -210,13 +210,17 @@ export interface TrackProgressState {
   dailyDismissedKey?: string;
 }
 
+import type { AvatarId, RpgProgressState } from './rpg';
+export type { AvatarId, RpgProgressState };
+
 export interface GameState {
-  schemaVersion: 1;
+  schemaVersion: 2;
   activeTrackId: TrackId;
-  activeView: 'board' | 'chat' | 'workspace' | 'career';
+  activeView: 'rpg' | 'board' | 'chat' | 'workspace' | 'career';
   activeChannelId: string;
   selectedTicketId: string | null;
   tracks: Record<TrackId, TrackProgressState>;
+  rpg: RpgProgressState;
   pendingSprintReview: (1 | 2 | 3 | 4) | null;
   lastSavedAt: string;
 }

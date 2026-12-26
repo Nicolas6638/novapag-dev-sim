@@ -16,6 +16,38 @@ vi.mock('../src/runtime/pythonRunner', () => ({
 
 import App from '../src/App';
 
+function revealDialogueLine() {
+  const showAll = screen.queryByRole('button', { name: /Mostrar tudo/i });
+  if (showAll) {
+    fireEvent.click(showAll);
+  }
+}
+
+async function startCampaignToOffice(name = 'Marina') {
+  render(<App />);
+  expect(screen.getByText(/NovaPag:/i)).toBeInTheDocument();
+  expect(screen.getByText(/Código em Produção/i)).toBeInTheDocument();
+
+  const nameInput = screen.getByLabelText(/Nome do seu personagem/i);
+  fireEvent.change(nameInput, { target: { value: name } });
+  fireEvent.click(screen.getByRole('button', { name: /Âmbar/i }));
+  fireEvent.click(screen.getByRole('button', { name: /Começar Jornada/i }));
+
+  expect(screen.getByText('CAPÍTULO 1')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Iniciar Capítulo/i }));
+
+  // Advance the 3 opening chapter dialogue lines
+  for (let i = 0; i < 3; i += 1) {
+    revealDialogueLine();
+    const nextBtn = screen.getByRole('button', { name: /Próximo|Vamos lá!/i });
+    fireEvent.click(nextBtn);
+  }
+
+  expect(screen.getByLabelText(/Mapa 2D do escritório da NovaPag/i)).toBeInTheDocument();
+  expect(screen.getByText(/Estagiário/i)).toBeInTheDocument();
+  expect(screen.getByText(/Objetivo: Fale com Helena/i)).toBeInTheDocument();
+}
+
 beforeEach(() => {
   window.localStorage.clear();
   mockRun.mockReset();
@@ -33,17 +65,35 @@ beforeEach(() => {
   });
 });
 
-describe('App integration smoke flow', () => {
-  it('renders NovaPag, Estagiário, Sprint 1 tickets, strict gating, and forbids reveal/skip buttons', async () => {
-    render(<App />);
+describe('App RPG 2D integration flow', () => {
+  it('runs full story loop from title screen through chapter intro, branching choice, mission terminal, deploy, and outro', async () => {
+    await startCampaignToOffice('Marina');
 
-    expect(screen.getByText('NovaPag')).toBeInTheDocument();
-    expect(screen.getByText('Estagiário')).toBeInTheDocument();
-    expect(screen.getByText('NP-101')).toBeInTheDocument();
-    expect(screen.getByText(/S2 · Júnior/)).toBeInTheDocument();
+    // Fast-travel to Helena (!) to receive NP-101
+    fireEvent.click(screen.getByRole('button', { name: /Ir ⚡/i }));
+    expect(screen.getByRole('dialog', { name: /Diálogo com Helena/i })).toBeInTheDocument();
 
-    // Open NP-101
-    fireEvent.click(screen.getByText('NP-101'));
+    // Line 1 -> Line 2 (with branching choice)
+    revealDialogueLine();
+    fireEvent.click(screen.getByRole('button', { name: /Próximo/i }));
+    revealDialogueLine();
+    const choiceBtn = await screen.findByRole('button', { name: /cobrir os casos de borda/i });
+    fireEvent.click(choiceBtn);
+
+    // Confirm trust increased from 60 -> 65
+    expect(screen.getByText('65')).toBeInTheDocument();
+
+    // Finish response line and final line to accept mission
+    revealDialogueLine();
+    fireEvent.click(screen.getByRole('button', { name: /Próximo/i }));
+    revealDialogueLine();
+    fireEvent.click(screen.getByRole('button', { name: /Aceitar Missão/i }));
+
+    expect(screen.getByText(/Objetivo: Sente no seu PC \(NP-101\)/i)).toBeInTheDocument();
+
+    // Fast-travel to Player PC to open MissionTerminalModal
+    fireEvent.click(screen.getByRole('button', { name: /Ir ⚡/i }));
+    expect(screen.getByRole('dialog', { name: /Terminal de missão NP-101/i })).toBeInTheDocument();
     expect(await screen.findByText(/def calcular_desconto/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Rodar Testes/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Abrir PR/i })).toBeInTheDocument();
@@ -65,20 +115,34 @@ describe('App integration smoke flow', () => {
 
     const mergeBtn = await screen.findByRole('button', { name: /Merge & Deploy/i }, { timeout: 3000 });
     fireEvent.click(mergeBtn);
-    expect(screen.getByText('Em produção')).toBeInTheDocument();
 
-    // Navigate to Career & Tracks and verify future roadmap tracks
-    fireEvent.click(screen.getByRole('button', { name: /Carreira & Trilhas/i }));
-    expect(screen.getByText('Cibersegurança & AppSec')).toBeInTheDocument();
-    expect(screen.getByText('System Design & Arquitetura')).toBeInTheDocument();
-    expect(screen.getAllByText(/Em breve/i).length).toBeGreaterThanOrEqual(2);
+    // Returns to 2D office and triggers NP-101 post-mission outro dialogue
+    expect(await screen.findByRole('dialog', { name: /Diálogo com Rafael/i })).toBeInTheDocument();
+    expect(screen.getByText(/\+.*XP • NP-101 em produção!/i)).toBeInTheDocument();
+    revealDialogueLine();
+    fireEvent.click(screen.getByRole('button', { name: /Próximo/i }));
+    revealDialogueLine();
+    fireEvent.click(screen.getByRole('button', { name: /Continuar/i }));
+
+    // Next mission objective updates to Rafael (NP-102)
+    expect(screen.getByText(/Objetivo: Fale com Rafael/i)).toBeInTheDocument();
   });
 
-  it('shows strict sprint lock notice when viewing Sprint 2 before completing Sprint 1', () => {
-    render(<App />);
+  it('opens Tablet with Kanban board, strict Sprint 2 lock, and future roadmap tracks', async () => {
+    await startCampaignToOffice('Lucas');
+
+    fireEvent.click(screen.getByRole('button', { name: /Tablet/i }));
+    expect(screen.getByRole('dialog', { name: /Tablet da NovaPag/i })).toBeInTheDocument();
+    expect(screen.getByText('NP-101')).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: /S2 · Júnior/i }));
     expect(screen.getByText(/Sprint 2 bloqueada \(trava rígida\)/i)).toBeInTheDocument();
     expect(screen.getByText('NP-201').closest('button')).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Carreira & Alas/i }));
+    expect(screen.getByText('Cibersegurança & AppSec')).toBeInTheDocument();
+    expect(screen.getByText('System Design & Arquitetura')).toBeInTheDocument();
+    expect(screen.getAllByText(/Em breve/i).length).toBeGreaterThanOrEqual(2);
   });
 
   it('does not overwrite corrupted localStorage entry on initial mount', () => {
@@ -98,16 +162,19 @@ describe('App integration smoke flow', () => {
         }),
     );
 
-    render(<App />);
+    await startCampaignToOffice('Ana');
+    fireEvent.click(screen.getByRole('button', { name: /Tablet/i }));
     fireEvent.click(screen.getByText('NP-101'));
+
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Abrir PR/i })).toBeEnabled();
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Abrir PR/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Backup/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Voltar ao Escritório/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tablet/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Backup JSON/i }));
 
-    // Export current state via textarea paste import while PR is still pending
     const freshBackup = window.localStorage.getItem('novapag-dev-sim:state')!;
     const parsed = JSON.parse(freshBackup);
     parsed.tracks.python.ticketProgress['NP-101'].draftCode = '# importado\n';
@@ -138,8 +205,10 @@ describe('App integration smoke flow', () => {
 
   it('handles rejected runner.run() gracefully without crashing', async () => {
     mockRun.mockRejectedValueOnce(new Error('Falha no worker'));
-    render(<App />);
+    await startCampaignToOffice('Bia');
+    fireEvent.click(screen.getByRole('button', { name: /Tablet/i }));
     fireEvent.click(screen.getByText('NP-101'));
+
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Rodar Testes/i })).toBeEnabled();
     });

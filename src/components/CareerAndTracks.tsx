@@ -24,63 +24,57 @@ export function CareerAndTracks({ track, progress, roadmap }: CareerAndTracksPro
   const stats = computeTrackStats(track, progress);
 
   return (
-    <div
-      className="h-full space-y-6 overflow-y-auto p-4 lg:p-6"
-      style={{
-        backgroundColor: '#efe0c2',
-        backgroundImage: 'var(--paper-fibre)',
-      }}
-    >
+    <div className="h-full space-y-6 overflow-y-auto bg-[#f9ce9e] p-4 lg:p-6">
       <header>
-        <h1 className="font-paper text-xl font-bold tracking-tight text-[#3e2618]">
+        <h1 className="cp-title text-xl text-[#38243a]">
           Carreira & Trilhas da NovaPag
         </h1>
-        <p className="mt-1 text-xs font-medium text-[#664935]">
+        <p className="mt-1 text-xs font-semibold text-[#5c3a56]">
           Acompanhe sua evolução na trilha ativa e o roadmap das próximas frentes de tecnologia.
         </p>
       </header>
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="paper-card p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#664935]">
-            <Target className="h-4 w-4 text-[#445570]" />
+        <div className="cp-card p-4">
+          <div className="flex items-center gap-2 font-mono text-[11px] font-bold text-[#5c3a56]">
+            <Target className="h-4 w-4 text-[#6b3e5c]" />
             Tickets entregues
           </div>
-          <div className="mt-2 font-paper text-2xl font-bold text-[#3e2618]">
+          <div className="cp-title mt-2 text-2xl text-[#38243a]">
             {stats.completedCount}/{stats.totalCount}
           </div>
         </div>
-        <div className="paper-card p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#664935]">
-            <Award className="h-4 w-4 text-[#557252]" />
+        <div className="cp-card p-4">
+          <div className="flex items-center gap-2 font-mono text-[11px] font-bold text-[#5c3a56]">
+            <Award className="h-4 w-4 text-[#35614e]" />
             Aprovações de 1ª
           </div>
-          <div className="mt-2 font-paper text-2xl font-bold text-[#3e2618]">
+          <div className="cp-title mt-2 text-2xl text-[#38243a]">
             {stats.firstTryCount}
           </div>
         </div>
-        <div className="paper-card p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#664935]">
-            <AlertTriangle className="h-4 w-4 text-[#a53c48]" />
+        <div className="cp-card p-4">
+          <div className="flex items-center gap-2 font-mono text-[11px] font-bold text-[#5c3a56]">
+            <AlertTriangle className="h-4 w-4 text-[#9b3546]" />
             Incidentes resolvidos
           </div>
-          <div className="mt-2 font-paper text-2xl font-bold text-[#3e2618]">
+          <div className="cp-title mt-2 text-2xl text-[#38243a]">
             {stats.incidentsResolved}
           </div>
         </div>
-        <div className="paper-card p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#664935]">
-            <Star className="h-4 w-4 text-[#c89138]" />
+        <div className="cp-card p-4">
+          <div className="flex items-center gap-2 font-mono text-[11px] font-bold text-[#5c3a56]">
+            <Star className="h-4 w-4 text-[#ae4f43]" />
             Estrelas Código Limpo
           </div>
-          <div className="mt-2 font-paper text-2xl font-bold text-[#3e2618]">
+          <div className="cp-title mt-2 text-2xl text-[#38243a]">
             {stats.cleanCodeCount}/{stats.totalCount}
           </div>
         </div>
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-paper text-sm font-bold text-[#3e2618]">
+        <h2 className="cp-title text-sm text-[#38243a]">
           Linha de carreira — {track.title}
         </h2>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -92,32 +86,32 @@ export function CareerAndTracks({ track, progress, roadmap }: CareerAndTracksPro
             return (
               <div
                 key={sprint.number}
-                className={`rounded-[5px] p-4 ${
+                className={`p-4 ${
                   done
-                    ? 'paper-card border-l-4 border-l-[#557252] bg-[#e2ebd9]'
+                    ? 'cp-card border-l-[6px] border-l-[#35614e] bg-[#cfe3d4]'
                     : current
-                      ? 'paper-card border-l-4 border-l-[#9e4b32]'
-                      : 'paper-card-inset opacity-80'
+                      ? 'cp-card border-l-[6px] border-l-[#ae4f43]'
+                      : 'cp-inset opacity-85'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-paper text-xs font-bold text-[#3e2618]">
+                  <span className="font-mono text-xs font-bold text-[#38243a]">
                     {sprint.tier}
                   </span>
                   {done ? (
-                    <CheckCircle2 className="h-4 w-4 text-[#557252]" />
+                    <CheckCircle2 className="h-4 w-4 text-[#35614e]" />
                   ) : locked ? (
-                    <Lock className="h-4 w-4 text-[#7d614b]" />
+                    <Lock className="h-4 w-4 text-[#764c67]" />
                   ) : (
-                    <span className="whitespace-nowrap rounded-[3px] border border-[#3e2618]/40 bg-[#9e4b32] px-1.5 py-0.5 font-paper text-[10px] font-bold text-[#fbf6ea]">
+                    <span className="whitespace-nowrap border border-[#38243a] bg-[#ae4f43] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#fff3cc]">
                       Atual
                     </span>
                   )}
                 </div>
-                <div className="mt-1 text-[11px] font-medium text-[#664935]">
+                <div className="mt-1 text-[11px] font-semibold text-[#5c3a56]">
                   {sprint.title}
                 </div>
-                <div className="mt-3 text-[11px] font-semibold text-[#7d614b]">
+                <div className="mt-3 font-mono text-[11px] font-bold text-[#764c67]">
                   {track.tickets
                     .filter(
                       (t) =>
@@ -134,11 +128,11 @@ export function CareerAndTracks({ track, progress, roadmap }: CareerAndTracksPro
       </section>
 
       <section className="space-y-2.5">
-        <h2 className="font-paper text-sm font-bold text-[#3e2618]">
+        <h2 className="cp-title text-sm text-[#38243a]">
           Tópicos dominados em Python
         </h2>
         {stats.topicsMastered.length === 0 ? (
-          <p className="font-paper text-xs italic text-[#7d614b]">
+          <p className="font-mono text-xs text-[#764c67]">
             Publique seu primeiro ticket em produção para começar seu mapa de domínio.
           </p>
         ) : (
@@ -146,7 +140,7 @@ export function CareerAndTracks({ track, progress, roadmap }: CareerAndTracksPro
             {stats.topicsMastered.map((topic) => (
               <span
                 key={topic}
-                className="rounded-full border border-[#557252]/50 bg-[#dfe6d8] px-3 py-1 text-xs font-semibold text-[#334f30]"
+                className="border-2 border-[#38243a] bg-[#cfe3d4] px-3 py-1 font-mono text-xs font-bold text-[#244537]"
               >
                 {topic}
               </span>
@@ -155,10 +149,10 @@ export function CareerAndTracks({ track, progress, roadmap }: CareerAndTracksPro
         )}
       </section>
 
-      <section className="space-y-3 border-t border-dashed border-[#3e2618]/25 pt-5">
+      <section className="space-y-3 border-t-2 border-dashed border-[#38243a]/30 pt-5">
         <div className="flex items-center gap-2">
-          <Shield className="h-4 w-4 text-[#445570]" />
-          <h2 className="font-paper text-sm font-bold text-[#3e2618]">
+          <Shield className="h-4 w-4 text-[#6b3e5c]" />
+          <h2 className="cp-title text-sm text-[#38243a]">
             Outras Trilhas da NovaPag (Em breve)
           </h2>
         </div>
@@ -166,37 +160,37 @@ export function CareerAndTracks({ track, progress, roadmap }: CareerAndTracksPro
           {roadmap.map((item) => (
             <div
               key={item.id}
-              className={`rounded-[5px] p-4 ${
+              className={`p-4 ${
                 item.status === 'active'
-                  ? 'paper-card border-t-4 border-t-[#557252]'
-                  : 'paper-card opacity-90'
+                  ? 'cp-card border-l-[6px] border-l-[#35614e]'
+                  : 'cp-card border-l-[6px] border-l-[#8b4860] opacity-90'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
-                <h3 className="font-paper text-sm font-bold text-[#3e2618]">
+                <h3 className="cp-title text-sm text-[#38243a]">
                   {item.title}
                 </h3>
                 <span
-                  className={`shrink-0 whitespace-nowrap rounded-[3px] border px-2 py-0.5 font-paper text-[10px] font-bold ${
+                  className={`shrink-0 whitespace-nowrap border border-[#38243a] px-2 py-0.5 font-mono text-[10px] font-bold ${
                     item.status === 'active'
-                      ? 'border-[#557252]/45 bg-[#dfe6d8] text-[#355332]'
-                      : 'border-[#3e2618]/25 bg-[#e7d6b5] text-[#664935]'
+                      ? 'bg-[#35614e] text-[#fff3cc]'
+                      : 'bg-[#e8bc8f] text-[#38243a]'
                   }`}
                 >
                   {item.phaseLabel}
                 </span>
               </div>
-              <div className="mt-0.5 text-[11px] font-medium text-[#7d614b]">
+              <div className="mt-0.5 font-mono text-[11px] font-bold text-[#764c67]">
                 {item.squadName}
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-[#664935]">
+              <p className="mt-2 text-xs font-medium leading-relaxed text-[#5c3a56]">
                 {item.description}
               </p>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {item.plannedTopics.map((topic) => (
                   <span
                     key={topic}
-                    className="rounded-[3px] border border-[#3e2618]/25 bg-[#efe0c2] px-2 py-0.5 text-[10px] font-semibold text-[#664935]"
+                    className="border border-[#38243a]/50 bg-[#fff3cc] px-2 py-0.5 font-mono text-[10px] font-bold text-[#38243a]"
                   >
                     {topic}
                   </span>

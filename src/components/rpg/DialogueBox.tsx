@@ -127,9 +127,9 @@ export function DialogueBox({
       role="dialog"
       aria-label={`Diálogo com ${speakerName}`}
     >
-      <div className="paper-sheet paper-fold-enter relative w-full max-w-4xl border-t-4 border-[#9e4b32] p-4 sm:p-5">
+      <div className="cp-dialogue cp-enter relative w-full max-w-4xl p-4 sm:p-5">
         <div className="flex items-start gap-4">
-          <div className="shrink-0 rounded-[8px] bg-[#e7d6b5] p-1 shadow-[inset_1px_1px_2px_rgba(62,38,24,0.2)]">
+          <div className="cp-inset shrink-0 p-1">
             <PixelPortrait
               speaker={current.speaker}
               mood={current.mood}
@@ -139,21 +139,21 @@ export function DialogueBox({
           </div>
 
           <div className="min-w-0 flex-1 space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2 border-b border-dashed border-[#3e2618]/25 pb-1.5">
-              <span className="font-paper text-base font-bold text-[#3e2618]">
+            <div className="flex flex-wrap items-center gap-2 border-b-2 border-[#38243a]/30 pb-1.5">
+              <span className="cp-title text-base text-[#38243a]">
                 {speakerName}
               </span>
-              <span className="rounded-[3px] border border-[#3e2618]/45 bg-[#445570] px-2 py-0.5 font-paper text-[10px] font-bold uppercase tracking-widest text-[#fbf6ea]">
+              <span className="border-2 border-[#38243a] bg-[#4c2b44] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#f6c580]">
                 {speakerRole}
               </span>
-              <span className="ml-auto font-paper text-xs italic text-[#7d614b]">
+              <span className="ml-auto font-mono text-xs font-bold text-[#5c3a56]">
                 {index + 1}/{lines.length}
               </span>
             </div>
 
             <p
               onClick={handleAdvance}
-              className="min-h-[44px] cursor-pointer text-[14px] leading-relaxed text-[#3e2618]"
+              className="min-h-[44px] cursor-pointer text-[14px] font-medium leading-relaxed text-[#38243a]"
             >
               {fullText
                 .slice(0, revealed)
@@ -162,7 +162,7 @@ export function DialogueBox({
                   part.startsWith('`') && part.endsWith('`') && part.length > 2 ? (
                     <code
                       key={i}
-                      className="rounded-[3px] border border-[#3e2618]/25 bg-[#e7d6b5] px-1 py-0.5 font-mono text-[12px] font-semibold text-[#6e311f]"
+                      className="border border-[#38243a] bg-[#302033] px-1.5 py-0.5 font-mono text-[12px] font-semibold text-[#f6c580]"
                     >
                       {part.slice(1, -1)}
                     </code>
@@ -179,9 +179,9 @@ export function DialogueBox({
                     key={choice.id}
                     type="button"
                     onClick={() => handleSelectChoice(choice)}
-                    className="paper-btn cursor-pointer px-3.5 py-2.5 text-left text-xs font-semibold leading-snug text-[#3e2618] hover:bg-[#efe0c2]"
+                    className="cp-btn cursor-pointer px-3.5 py-2.5 text-left text-xs font-bold leading-snug text-[#38243a]"
                   >
-                    <span className="mr-1.5 text-[#9e4b32]">▶</span>
+                    <span className="mr-1.5 text-[#ae4f43]">▶</span>
                     {choice.label}
                   </button>
                 ))}
@@ -191,7 +191,7 @@ export function DialogueBox({
                 <button
                   type="button"
                   onClick={handleAdvance}
-                  className="paper-btn-primary inline-flex cursor-pointer items-center gap-1 px-4 py-1.5 font-paper text-xs font-bold tracking-wider uppercase"
+                  className="cp-btn-primary inline-flex cursor-pointer items-center gap-1 px-4 py-1.5 font-mono text-xs font-bold tracking-wider uppercase"
                 >
                   <span>
                     {isTyping

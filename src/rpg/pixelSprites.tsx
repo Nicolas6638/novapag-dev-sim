@@ -9,102 +9,155 @@ import {
   TILE_SIZE,
   type NearbyInteractable,
 } from './officeMap';
-import {
-  PAPER_COLORS,
-  createPaperFibrePattern,
-  drawContactPool,
-  drawInkedClickRing,
-  drawPaperCastShadow,
-  drawPaperRect,
-  drawPaperVignette,
-  drawTiltShiftBands,
-  getShadowTint,
-  hashSeed,
-  hexToRgba,
-  mulberry32,
-  sampleFlapRise,
-  shadePaper,
-  tintPaper,
-} from './paperKit';
+import type { NpcActorState } from './npcSimulation';
+
+// Game-Anything Cozy Pixel palette ("Crisp sprites, copper light and berry shadows")
+const CP = {
+  ink: '#38243a',
+  outline: '#41273a',
+  night: '#302033',
+  shadow: '#52334a',
+  wall: '#694555',
+  brick: '#80515d',
+  brickAlt: '#754b5b',
+  mortar: '#9b6263',
+  plank: '#a96a5e',
+  plankAlt: '#9e6257',
+  plankSeam: '#7d474b',
+  high: '#dc9d6d',
+  ground: '#d48764',
+  surface: '#f9ce9e',
+  glaze: '#f6c580',
+  cream: '#fff0bf',
+  white: '#fff8db',
+  accent: '#ae4f43',
+  danger: '#b83b4d',
+  dangerDark: '#6f2234',
+  success: '#35614e',
+  sage: '#83976a',
+  leaf: '#576f59',
+  leafHi: '#b5c289',
+  glass: '#775c73',
+  steel: '#5c526e',
+  steelDark: '#473e59',
+  steelLight: '#8d7881',
+  teal: '#3f7371',
+  plum: '#6b3e5c',
+} as const;
 
 export const AVATAR_PALETTES: Record<
   AvatarId,
-  { label: string; shirt: string; hair: string; skin: string; accent: string }
+  {
+    label: string;
+    shirt: string;
+    shirtShade: string;
+    hair: string;
+    skin: string;
+    accent: string;
+  }
 > = {
   dev_cyan: {
     label: 'Ciano',
-    shirt: '#48768f',
-    hair: '#3a2b25',
-    skin: '#e8c39b',
-    accent: '#8db4c7',
+    shirt: '#4b8fa6',
+    shirtShade: '#34667a',
+    hair: '#38243a',
+    skin: '#efd4aa',
+    accent: '#9bd2db',
   },
   dev_amber: {
     label: 'Âmbar',
-    shirt: '#c98838',
-    hair: '#4a2a18',
-    skin: '#cfa073',
-    accent: '#f0cf8c',
+    shirt: '#d99345',
+    shirtShade: '#a36429',
+    hair: '#4f291c',
+    skin: '#d9a473',
+    accent: '#f6c580',
   },
   dev_violet: {
     label: 'Violeta',
-    shirt: '#6d5787',
-    hair: '#37284a',
-    skin: '#eccbb0',
-    accent: '#baa5cf',
+    shirt: '#7f5b8f',
+    shirtShade: '#573a66',
+    hair: '#301d3b',
+    skin: '#f2d8bf',
+    accent: '#caa8d9',
   },
   dev_emerald: {
     label: 'Esmeralda',
-    shirt: '#547b63',
-    hair: '#2a2220',
-    skin: '#9d6c45',
-    accent: '#98bfa3',
+    shirt: '#4e8a6b',
+    shirtShade: '#335f4a',
+    hair: '#2b1e24',
+    skin: '#a9744d',
+    accent: '#97cfa8',
   },
 };
 
 const NPC_PALETTES: Record<
   PersonaId,
-  { shirt: string; hair: string; skin: string; accent: string; glasses?: boolean; headset?: boolean }
+  {
+    shirt: string;
+    shirtShade: string;
+    hair: string;
+    skin: string;
+    accent: string;
+    glasses?: boolean;
+    headset?: boolean;
+  }
 > = {
   helena: {
-    shirt: '#485b78',
-    hair: '#31283c',
-    skin: '#ecc7a1',
-    accent: '#a9b8cf',
+    shirt: '#546b8f',
+    shirtShade: '#394966',
+    hair: '#302033',
+    skin: '#efd4aa',
+    accent: '#b7c7de',
     glasses: true,
   },
   rafael: {
-    shirt: '#5c7c60',
-    hair: '#4e2f1d',
-    skin: '#c99364',
-    accent: '#a9c4a2',
+    shirt: '#4f8564',
+    shirtShade: '#345c44',
+    hair: '#4f2d1e',
+    skin: '#cc9262',
+    accent: '#a9cfa2',
   },
   camila: {
-    shirt: '#c9913d',
-    hair: '#783c24',
-    skin: '#efd0b2',
-    accent: '#f3d493',
+    shirt: '#d99345',
+    shirtShade: '#9e622a',
+    hair: '#7d3a2c',
+    skin: '#f5d9bc',
+    accent: '#fff0bf',
     headset: true,
   },
   diego: {
-    shirt: '#b04d42',
-    hair: '#2b2421',
-    skin: '#966441',
-    accent: '#e2a398',
+    shirt: '#ae4f43',
+    shirtShade: '#78322c',
+    hair: '#261c24',
+    skin: '#9e6946',
+    accent: '#f0b199',
     headset: true,
   },
 };
+
+export interface OfficeWorldSignals {
+  completedCount: number;
+  cleanCodeCount: number;
+  incidentsResolved: number;
+  squadTrust: number;
+  choicesMade: Record<string, string>;
+  sprintTicketStatuses: Array<
+    'backlog' | 'todo' | 'in_progress' | 'in_review' | 'production'
+  >;
+  sprintCleanFlags: boolean[];
+  deployCelebrationUntilMs: number;
+  deployTargetStation?: 'player_pc' | 'server_terminal';
+}
 
 export interface ClickMarkState {
   x: number;
   y: number;
   startedAt: number;
   fadeOutAt: number | null;
-  seed: number;
 }
 
 export interface OfficeSceneParams {
   timeMs: number;
-  riseElapsedSec?: number;
   currentSprint: 1 | 2 | 3 | 4;
   themeMode: 'day' | 'dusk' | 'night';
   incidentActive: boolean;
@@ -115,116 +168,129 @@ export interface OfficeSceneParams {
     moving: boolean;
     avatarId: AvatarId;
   };
+  npcs?: NpcActorState[];
+  worldSignals?: OfficeWorldSignals;
+  reducedMotion?: boolean;
   objectiveTargetId: PersonaId | StationId | null;
   objectiveUrgent: boolean;
   nearby: NearbyInteractable | null;
   clickMark?: ClickMarkState | null;
 }
 
-// Cached offscreen ground sheet & paper fibre tile (rebuilt once per environment)
-let cachedGround: HTMLCanvasElement | null = null;
-let cachedGroundKey = '';
-let cachedFibreCanvas: HTMLCanvasElement | null = null;
-
-function getFibreCanvas(): HTMLCanvasElement {
-  if (!cachedFibreCanvas) {
-    cachedFibreCanvas = createPaperFibrePattern(180, 31);
-  }
-  return cachedFibreCanvas;
-}
-
-function drawFloorTileToCache(
+function pxRect(
   ctx: CanvasRenderingContext2D,
-  kind: string,
-  tx: number,
-  ty: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fill: string,
 ): void {
-  const s = TILE_SIZE;
-  const px = tx * s;
-  const py = ty * s;
-  const rng = mulberry32(hashSeed('floor', tx, ty));
-
-  if (kind === 'floor_tech') {
-    // Cool muted brushed-slate cardstock plates (Server Room)
-    const alt = (tx + ty) % 2 === 0;
-    ctx.fillStyle = alt ? '#cad3d8' : '#bfc9d0';
-    ctx.fillRect(px, py, s, s);
-    ctx.strokeStyle = 'rgba(62, 74, 88, 0.25)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(px + 0.5, py + 0.5, s - 1, s - 1);
-    // Tiny corner brass/slate rivets
-    ctx.fillStyle = 'rgba(72, 86, 98, 0.4)';
-    ctx.fillRect(px + 3, py + 3, 2, 2);
-    ctx.fillRect(px + s - 5, py + 3, 2, 2);
-    ctx.fillRect(px + 3, py + s - 5, 2, 2);
-    ctx.fillRect(px + s - 5, py + s - 5, 2, 2);
-    return;
-  }
-
-  if (kind === 'floor_carpet') {
-    // Muted warm woven rug tiles with subtle geometric weave
-    const isQaWing = tx >= 17 && ty <= 5;
-    const base = isQaWing ? '#c8d1cf' : '#d8cab4';
-    const motif = isQaWing ? 'rgba(69, 114, 112, 0.2)' : 'rgba(169, 78, 52, 0.14)';
-    ctx.fillStyle = base;
-    ctx.fillRect(px, py, s, s);
-    ctx.fillStyle = motif;
-    ctx.fillRect(px + 5, py + 5, s - 10, s - 10);
-    // Tiny diamond cross-stitch inside tile
-    ctx.strokeStyle = isQaWing ? 'rgba(69, 114, 112, 0.26)' : 'rgba(62, 38, 24, 0.12)';
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.moveTo(px + s / 2, py + 9);
-    ctx.lineTo(px + s - 9, py + s / 2);
-    ctx.lineTo(px + s / 2, py + s - 9);
-    ctx.lineTo(px + 9, py + s / 2);
-    ctx.closePath();
-    ctx.stroke();
-    return;
-  }
-
-  if (kind === 'floor_corridor') {
-    // Warm travertine cardstock flagstones
-    const alt = (tx + ty) % 2 === 0;
-    ctx.fillStyle = alt ? '#e4dac5' : '#d9ccb2';
-    ctx.fillRect(px, py, s, s);
-    ctx.strokeStyle = 'rgba(98, 72, 50, 0.18)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(px + 0.5, py + 0.5, s - 1, s - 1);
-    if (rng() > 0.55) {
-      ctx.fillStyle = 'rgba(251, 246, 234, 0.28)';
-      ctx.fillRect(px + 2, py + 2, s - 4, 2);
-    }
-    return;
-  }
-
-  // Default: warm oak parquet paper planks (bright & muted so puppets pop!)
-  const plankAlt = (tx + ty) % 2 === 0;
-  ctx.fillStyle = plankAlt ? '#e2d5be' : '#d8c8ad';
-  ctx.fillRect(px, py, s, s);
-  // Two horizontal plank seams
-  ctx.fillStyle = 'rgba(98, 70, 44, 0.2)';
-  ctx.fillRect(px, py + 15, s, 1);
-  ctx.fillRect(px, py + 31, s, 1);
-  // Staggered vertical plank join
-  const joinX = Math.floor(8 + rng() * 16);
-  ctx.fillRect(px + joinX, py, 1, 15);
-  const joinX2 = Math.floor(4 + rng() * 20);
-  ctx.fillRect(px + joinX2, py + 16, 1, 15);
-  // Subtle woodgrain stroke
-  ctx.strokeStyle = 'rgba(130, 96, 62, 0.14)';
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  ctx.moveTo(px + 3, py + 6 + rng() * 5);
-  ctx.lineTo(px + s - 4, py + 7 + rng() * 4);
-  ctx.moveTo(px + 4, py + 21 + rng() * 5);
-  ctx.lineTo(px + s - 5, py + 22 + rng() * 4);
-  ctx.stroke();
+  ctx.fillStyle = fill;
+  ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
 }
 
-function getGroundCache(currentSprint: 1 | 2 | 3 | 4): HTMLCanvasElement {
-  const key = `s${currentSprint}`;
-  if (cachedGround && cachedGroundKey === key) return cachedGround;
+function pxBox(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fill: string,
+  edge: string = CP.outline,
+  hi?: string,
+): void {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rw = Math.round(w);
+  const rh = Math.round(h);
+  ctx.fillStyle = edge;
+  ctx.fillRect(rx, ry, rw, rh);
+  if (rw > 2 && rh > 2) {
+    ctx.fillStyle = fill;
+    ctx.fillRect(rx + 1, ry + 1, rw - 2, rh - 2);
+  }
+  if (hi && rw > 2 && rh > 3) {
+    ctx.fillStyle = hi;
+    ctx.fillRect(rx + 1, ry + 1, rw - 2, 1);
+  }
+}
+
+// Seeded tiny PRNG for crisp pixel wood/tile variation
+function seededHash(x: number, y: number): number {
+  let n = Math.imul(x + 17, 374761393) + Math.imul(y + 31, 668265263);
+  n = (n ^ (n >>> 13)) | 0;
+  n = Math.imul(n, 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+// Cached background canvas per sprint + themeMode
+let cachedFloorCanvas: HTMLCanvasElement | null = null;
+let cachedFloorKey = '';
+
+function drawArchedWindow(
+  ctx: CanvasRenderingContext2D,
+  wx: number,
+  wy: number,
+  w: number,
+  h: number,
+  themeMode: 'day' | 'dusk' | 'night',
+): void {
+  const skyTop =
+    themeMode === 'night'
+      ? '#2d2342'
+      : themeMode === 'dusk'
+        ? '#5b395c'
+        : '#8c6980';
+  const skyMid =
+    themeMode === 'night'
+      ? '#3d3057'
+      : themeMode === 'dusk'
+        ? '#a66573'
+        : '#b88388';
+  const skyLow =
+    themeMode === 'night'
+      ? '#5b4363'
+      : themeMode === 'dusk'
+        ? '#e09d7b'
+        : '#e6b18f';
+
+  // Outer plum frame + arched pixel corners
+  pxRect(ctx, wx, wy + 2, w, h - 2, CP.outline);
+  pxRect(ctx, wx + 2, wy, w - 4, h, CP.outline);
+  // Sky bands
+  pxRect(ctx, wx + 3, wy + 3, w - 6, h - 6, skyTop);
+  pxRect(ctx, wx + 3, wy + Math.floor(h * 0.36), w - 6, Math.floor(h * 0.32), skyMid);
+  pxRect(ctx, wx + 3, wy + Math.floor(h * 0.68), w - 6, h - 3 - Math.floor(h * 0.68), skyLow);
+
+  // Subtle São Paulo pixel skyline silhouettes
+  const buildings = [
+    { ox: 5, bw: 9, bh: 18 },
+    { ox: 16, bw: 11, bh: 24 },
+    { ox: 29, bw: 8, bh: 15 },
+    { ox: 39, bw: 12, bh: 22 },
+  ];
+  for (const b of buildings) {
+    if (b.ox + b.bw > w - 4) continue;
+    pxRect(ctx, wx + b.ox, wy + h - 4 - b.bh, b.bw, b.bh, '#523850');
+    if (themeMode !== 'day' || b.bh > 20) {
+      pxRect(ctx, wx + b.ox + 2, wy + h - b.bh, 2, 3, CP.glaze);
+      pxRect(ctx, wx + b.ox + 5, wy + h - b.bh + 6, 2, 3, CP.cream);
+    }
+  }
+
+  // Mullion crossbars + copper sill
+  pxRect(ctx, wx + Math.floor(w / 2) - 1, wy + 2, 2, h - 4, CP.outline);
+  pxRect(ctx, wx + 2, wy + Math.floor(h * 0.56), w - 4, 2, CP.outline);
+  pxRect(ctx, wx - 2, wy + h - 2, w + 4, 4, CP.high);
+  pxRect(ctx, wx - 2, wy + h + 2, w + 4, 1, CP.outline);
+}
+
+function getOfficeFloorCache(
+  currentSprint: 1 | 2 | 3 | 4,
+  themeMode: 'day' | 'dusk' | 'night',
+): HTMLCanvasElement {
+  const key = `s${currentSprint}:${themeMode}`;
+  if (cachedFloorCanvas && cachedFloorKey === key) return cachedFloorCanvas;
 
   const width = MAP_COLS * TILE_SIZE;
   const height = MAP_ROWS * TILE_SIZE;
@@ -233,359 +299,383 @@ function getGroundCache(currentSprint: 1 | 2 | 3 | 4): HTMLCanvasElement {
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
+  ctx.imageSmoothingEnabled = false;
 
-  // 1. Base floors for every tile (including beneath props so shadows fall on real ground)
+  // 1. Floor tiles (including beneath props)
   for (let ty = 0; ty < MAP_ROWS; ty += 1) {
     for (let tx = 0; tx < MAP_COLS; tx += 1) {
-      const kind = OFFICE_GRID[ty][tx];
-      if (kind.startsWith('floor_')) {
-        drawFloorTileToCache(ctx, kind, tx, ty);
+      const s = TILE_SIZE;
+      const px = tx * s;
+      const py = ty * s;
+      const gridKind = OFFICE_GRID[ty][tx];
+
+      const isServer = tx <= 6 && ty <= 5;
+      const isQa = tx >= 17 && ty <= 5;
+      const isCopa = tx >= 19 && ty >= 10;
+      const isCarpet = gridKind === 'floor_carpet' && !isQa;
+
+      if (isServer) {
+        // Cool slate-berry riveted Server Room floor
+        const alt = (tx + ty) % 2 === 0;
+        pxRect(ctx, px, py, s, s, alt ? '#534a66' : '#4a415c');
+        pxRect(ctx, px, py, s, 1, '#685c7d');
+        pxRect(ctx, px, py, 1, s, '#625777');
+        pxRect(ctx, px + s - 1, py, 1, s, '#362e45');
+        pxRect(ctx, px, py + s - 1, s, 1, '#362e45');
+        // Corner rivets
+        pxRect(ctx, px + 3, py + 3, 2, 2, '#7d7091');
+        pxRect(ctx, px + s - 5, py + 3, 2, 2, '#7d7091');
+        pxRect(ctx, px + 3, py + s - 5, 2, 2, '#7d7091');
+        pxRect(ctx, px + s - 5, py + s - 5, 2, 2, '#7d7091');
+      } else if (isQa) {
+        // Sage-slate QA & Finance floor (dimmer in Sprint 1, warmer from Sprint 2+)
+        const alt = (tx + ty) % 2 === 0;
+        const lit = currentSprint >= 2;
+        pxRect(
+          ctx,
+          px,
+          py,
+          s,
+          s,
+          lit ? (alt ? '#68786d' : '#5e6d63') : alt ? '#4e4659' : '#463f52',
+        );
+        pxRect(ctx, px + 2, py + 2, s - 4, s - 4, lit ? '#5f6f64' : '#474052');
+        pxRect(ctx, px, py, s, 1, lit ? '#849682' : '#5b5266');
+        pxRect(ctx, px, py + s - 1, s, 1, '#38243a');
+      } else if (isCopa) {
+        // Warm ceramic checkerboard Copa tiles
+        const alt = (tx + ty) % 2 === 0;
+        pxRect(ctx, px, py, s, s, alt ? '#d8a87e' : '#c6936b');
+        pxRect(ctx, px, py, s, 2, alt ? '#edd0ad' : '#dba880');
+        pxRect(ctx, px, py + s - 1, s, 1, '#9c6c4f');
+        pxRect(ctx, px + s - 1, py, 1, s, '#9c6c4f');
+      } else if (isCarpet) {
+        // Berry-terracotta woven central Sprint Hub rug
+        const alt = (tx + ty) % 2 === 0;
+        pxRect(ctx, px, py, s, s, alt ? '#8c4d5e' : '#7f4455');
+        pxRect(ctx, px + 4, py + 4, s - 8, s - 8, '#733b4b');
+        pxRect(ctx, px + 14, py + 14, 4, 4, '#a16067');
       } else {
-        const underFloor =
-          tx <= 6 && ty <= 5
-            ? 'floor_tech'
-            : tx >= 17 && ty <= 5
-              ? 'floor_carpet'
-              : tx >= 19 && ty >= 10
-                ? 'floor_corridor'
-                : 'floor_wood';
-        drawFloorTileToCache(ctx, underFloor, tx, ty);
+        // Cozy Pixel copper wood planks (authentic cozy-pixel scene.mjs palette)
+        const h1 = seededHash(tx, ty);
+        const h2 = seededHash(tx + 9, ty + 3);
+        pxRect(ctx, px, py, s, s, (tx + ty) % 2 === 0 ? CP.plank : CP.plankAlt);
+        // Horizontal plank bands (3 planks per 32px tile)
+        for (const oy of [0, 11, 22]) {
+          pxRect(ctx, px, py + oy, s, 1, CP.high);
+          pxRect(ctx, px, py + oy + 10, s, 1, CP.plankSeam);
+        }
+        // Staggered vertical plank seams
+        const seam1 = Math.floor(6 + h1 * 18);
+        const seam2 = Math.floor(4 + h2 * 22);
+        pxRect(ctx, px + seam1, py, 1, 11, CP.plankSeam);
+        pxRect(ctx, px + seam2, py + 11, 1, 11, CP.plankSeam);
+        // Tiny warm grain flecks
+        if (h1 > 0.4) {
+          pxRect(ctx, px + Math.floor(h2 * 22) + 2, py + 5, 4, 1, '#c98863');
+        }
+        if (h2 > 0.5) {
+          pxRect(ctx, px + Math.floor(h1 * 20) + 3, py + 16, 5, 1, '#8a5050');
+        }
       }
     }
   }
 
-  // 2. Stitched dashed trim & cream fringes around central Sprint Hub rug
+  // 2. Central Sprint Hub rug trim, golden corner diamonds & cream tassels
   const rx = 9 * TILE_SIZE;
   const ry = 7 * TILE_SIZE;
   const rw = 6 * TILE_SIZE;
   const rh = 5 * TILE_SIZE;
-  ctx.save();
-  ctx.strokeStyle = 'rgba(158, 75, 50, 0.55)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(rx + 2, ry + 2, rw - 4, rh - 4);
-  ctx.setLineDash([4, 4]);
-  ctx.strokeStyle = 'rgba(62, 38, 24, 0.32)';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(rx + 7, ry + 7, rw - 14, rh - 14);
-  ctx.setLineDash([]);
-  // Cream carpet tassels on left/right edges
-  ctx.fillStyle = PAPER_COLORS.core;
+  pxRect(ctx, rx, ry, rw, 3, CP.outline);
+  pxRect(ctx, rx, ry + rh - 3, rw, 3, CP.outline);
+  pxRect(ctx, rx, ry, 3, rh, CP.outline);
+  pxRect(ctx, rx + rw - 3, ry, 3, rh, CP.outline);
+  pxRect(ctx, rx + 3, ry + 3, rw - 6, 2, CP.glaze);
+  pxRect(ctx, rx + 3, ry + rh - 5, rw - 6, 2, CP.glaze);
+  pxRect(ctx, rx + 3, ry + 3, 2, rh - 6, CP.glaze);
+  pxRect(ctx, rx + rw - 5, ry + 3, 2, rh - 6, CP.glaze);
+  // Cream pixel tassels on left and right edges
   for (let fy = ry + 6; fy < ry + rh - 6; fy += 8) {
-    ctx.fillRect(rx - 4, fy, 4, 3);
-    ctx.fillRect(rx + rw, fy, 4, 3);
+    pxRect(ctx, rx - 4, fy, 4, 3, CP.cream);
+    pxRect(ctx, rx + rw, fy, 4, 3, CP.cream);
+    pxRect(ctx, rx - 4, fy + 3, 4, 1, CP.outline);
+    pxRect(ctx, rx + rw, fy + 3, 4, 1, CP.outline);
   }
-  // Subtle printed architectural diamond emblem in rug center (walkable, decorative)
+  // Golden pixel center emblem
   const rcx = rx + rw / 2;
-  const rcy = ry + rh * 0.56;
-  ctx.strokeStyle = 'rgba(158, 75, 50, 0.22)';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(rcx, rcy - 30);
-  ctx.lineTo(rcx + 38, rcy);
-  ctx.lineTo(rcx, rcy + 30);
-  ctx.lineTo(rcx - 38, rcy);
-  ctx.closePath();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(rcx, rcy, 15, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.font = '700 8px Georgia, serif';
-  ctx.fillStyle = 'rgba(62, 38, 24, 0.28)';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('NOVAPAG', rcx, rcy + 0.5);
-  ctx.restore();
+  const rcy = ry + Math.round(rh * 0.58);
+  pxRect(ctx, rcx - 28, rcy - 1, 56, 2, '#b07168');
+  pxRect(ctx, rcx - 10, rcy - 10, 20, 20, '#965162');
+  pxRect(ctx, rcx - 6, rcy - 6, 12, 12, CP.glaze);
+  pxRect(ctx, rcx - 3, rcy - 3, 6, 6, '#733b4b');
 
-  // 3. Stitched border on QA & Finance rug
-  const qx = 17 * TILE_SIZE;
-  const qy = 2 * TILE_SIZE;
-  ctx.save();
-  ctx.strokeStyle = 'rgba(69, 114, 112, 0.42)';
-  ctx.lineWidth = 1.8;
-  ctx.strokeRect(qx + 2, qy + 2, 6 * TILE_SIZE - 4, 4 * TILE_SIZE - 4);
-  ctx.restore();
-
-  // 4. Printed architectural paper walls
+  // 3. Plum-brick perimeter walls (cozy-pixel style!)
   for (let ty = 0; ty < MAP_ROWS; ty += 1) {
     for (let tx = 0; tx < MAP_COLS; tx += 1) {
       if (OFFICE_GRID[ty][tx] !== 'wall') continue;
       const px = tx * TILE_SIZE;
       const py = ty * TILE_SIZE;
-      if (ty === 0) {
-        // Thick kraft top rim of diorama wall
-        ctx.fillStyle = '#6c5340';
-        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-        ctx.fillStyle = '#8b6d54';
-        ctx.fillRect(px, py + 4, TILE_SIZE, TILE_SIZE - 8);
-        ctx.fillStyle = PAPER_COLORS.ink;
-        ctx.fillRect(px, py + TILE_SIZE - 2, TILE_SIZE, 2);
-      } else if (ty === 1) {
-        // Front inner plaster wall face with warm baseboard
-        ctx.fillStyle = '#d9ccb2';
-        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-        ctx.fillStyle = '#b4946e';
-        ctx.fillRect(px, py + TILE_SIZE - 7, TILE_SIZE, 7);
-        ctx.fillStyle = PAPER_COLORS.ink;
-        ctx.fillRect(px, py + TILE_SIZE - 1.5, TILE_SIZE, 1.5);
-        // Subtle vertical wall seam every 2 tiles
-        if (tx % 2 === 0) {
-          ctx.fillStyle = 'rgba(62, 38, 24, 0.14)';
-          ctx.fillRect(px, py, 1, TILE_SIZE - 7);
+
+      if (ty <= 1) {
+        pxRect(ctx, px, py, TILE_SIZE, TILE_SIZE, CP.wall);
+        // Brick courses
+        for (let by = 0; by < TILE_SIZE; by += 8) {
+          const offset = (by / 8 + ty) % 2 === 0 ? 0 : -8;
+          for (let bx = offset; bx < TILE_SIZE; bx += 16) {
+            const drawX = Math.max(0, bx);
+            const drawW = Math.min(TILE_SIZE, bx + 15) - drawX;
+            if (drawW <= 0) continue;
+            pxRect(
+              ctx,
+              px + drawX,
+              py + by,
+              drawW,
+              7,
+              (tx + by) % 3 === 0 ? CP.brick : CP.brickAlt,
+            );
+            pxRect(ctx, px + drawX, py + by, drawW, 1, CP.mortar);
+          }
+        }
+        if (ty === 0) {
+          pxRect(ctx, px, py, TILE_SIZE, 6, CP.night);
+          pxRect(ctx, px, py + 6, TILE_SIZE, 2, '#9b6263');
+        }
+        if (ty === 1) {
+          // Warm copper baseboard + dark ink floor trim
+          pxRect(ctx, px, py + TILE_SIZE - 8, TILE_SIZE, 3, CP.high);
+          pxRect(ctx, px, py + TILE_SIZE - 5, TILE_SIZE, 5, CP.outline);
         }
       } else {
-        // Side / bottom kraft border strips
-        ctx.fillStyle = '#6b513d';
-        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-        ctx.fillStyle = '#84664e';
-        ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+        // Side and bottom berry-plum framing walls
+        pxRect(ctx, px, py, TILE_SIZE, TILE_SIZE, CP.night);
+        pxRect(ctx, px + 3, py + 2, TILE_SIZE - 6, TILE_SIZE - 4, CP.wall);
+        if (tx === 0) {
+          pxRect(ctx, px + TILE_SIZE - 4, py, 2, TILE_SIZE, CP.high);
+          pxRect(ctx, px + TILE_SIZE - 2, py, 2, TILE_SIZE, CP.outline);
+        } else if (tx === MAP_COLS - 1) {
+          pxRect(ctx, px, py, 2, TILE_SIZE, CP.outline);
+          pxRect(ctx, px + 2, py, 2, TILE_SIZE, CP.mortar);
+        } else if (ty === MAP_ROWS - 1) {
+          pxRect(ctx, px, py, TILE_SIZE, 2, CP.outline);
+          pxRect(ctx, px, py + 2, TILE_SIZE, 3, CP.high);
+        }
       }
     }
   }
 
-  // Soft wall shadow cast onto the northern floor row
-  const wallShadow = ctx.createLinearGradient(0, 2 * TILE_SIZE, 0, 2 * TILE_SIZE + 14);
-  wallShadow.addColorStop(0, 'rgba(62, 38, 24, 0.24)');
-  wallShadow.addColorStop(1, 'rgba(62, 38, 24, 0)');
-  ctx.fillStyle = wallShadow;
-  ctx.fillRect(TILE_SIZE, 2 * TILE_SIZE, (MAP_COLS - 2) * TILE_SIZE, 14);
+  // 4. Arched cozy skyline windows on north brick wall (flanking the locked expansion doors)
+  drawArchedWindow(ctx, 7 * TILE_SIZE + 6, 12, 52, 42, themeMode);
+  drawArchedWindow(ctx, 16 * TILE_SIZE + 6, 12, 52, 42, themeMode);
 
-  // 5. Subtle warm sunlit window shafts across floor
-  ctx.save();
-  ctx.fillStyle = 'rgba(255, 242, 206, 0.14)';
-  ctx.beginPath();
-  ctx.moveTo(7 * TILE_SIZE, 2 * TILE_SIZE);
-  ctx.lineTo(10.5 * TILE_SIZE, 2 * TILE_SIZE);
-  ctx.lineTo(13.5 * TILE_SIZE, 9.5 * TILE_SIZE);
-  ctx.lineTo(9.5 * TILE_SIZE, 9.5 * TILE_SIZE);
-  ctx.closePath();
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(12 * TILE_SIZE, 2 * TILE_SIZE);
-  ctx.lineTo(15.5 * TILE_SIZE, 2 * TILE_SIZE);
-  ctx.lineTo(19 * TILE_SIZE, 11 * TILE_SIZE);
-  ctx.lineTo(15 * TILE_SIZE, 11 * TILE_SIZE);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
+  // Crisp berry wall shadow strip directly under the north wall
+  pxRect(ctx, TILE_SIZE, 2 * TILE_SIZE, (MAP_COLS - 2) * TILE_SIZE, 6, 'rgba(56, 36, 58, 0.36)');
+  pxRect(ctx, TILE_SIZE, 2 * TILE_SIZE + 6, (MAP_COLS - 2) * TILE_SIZE, 4, 'rgba(56, 36, 58, 0.18)');
 
-  // 6. Subtle floor leading-path dots from Checkout -> Sprint Hub -> QA/Server doors
-  ctx.save();
-  ctx.strokeStyle = 'rgba(102, 73, 53, 0.18)';
-  ctx.lineWidth = 2;
-  ctx.setLineDash([4, 6]);
-  ctx.beginPath();
-  ctx.moveTo(5 * TILE_SIZE + 16, 11 * TILE_SIZE + 16);
-  ctx.quadraticCurveTo(8 * TILE_SIZE, 10.5 * TILE_SIZE, 9.5 * TILE_SIZE, 9.5 * TILE_SIZE);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.restore();
-
-  // 7. Multiply procedural fibrous cardstock texture across entire ground sheet!
-  const fibre = getFibreCanvas();
-  const pattern = ctx.createPattern(fibre, 'repeat');
-  if (pattern) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.globalAlpha = 0.65;
-    ctx.fillStyle = pattern;
-    ctx.fillRect(0, 0, width, height);
-    ctx.restore();
+  // 5. Diagonal stepped-scanline warm sunlight shafts from the two arched windows (no blur!)
+  if (themeMode !== 'night') {
+    const beamColor =
+      themeMode === 'dusk' ? 'rgba(246, 165, 120, 0.12)' : 'rgba(255, 232, 178, 0.13)';
+    for (const bx of [7 * TILE_SIZE + 6, 16 * TILE_SIZE + 6]) {
+      for (let step = 0; step < 18; step += 1) {
+        const y = 2 * TILE_SIZE + step * 6;
+        const x = bx - step * 3;
+        const w = 50 + step * 2;
+        pxRect(ctx, x, y, w, 4, beamColor);
+      }
+    }
   }
 
-  cachedGround = canvas;
-  cachedGroundKey = key;
+  cachedFloorCanvas = canvas;
+  cachedFloorKey = key;
   return canvas;
 }
 
-/** Runs a draw callback hinged along its bottom crease (flat -> pop-up overshoot -> upright). */
-function withHingeRise(
-  ctx: CanvasRenderingContext2D,
-  hingeX: number,
-  hingeY: number,
-  progress: number,
-  draw: () => void,
-): void {
-  const clamped = Math.max(0.01, progress);
-  ctx.save();
-  ctx.translate(hingeX, hingeY);
-  ctx.scale(1, clamped);
-  ctx.translate(-hingeX, -hingeY);
-  draw();
-  ctx.restore();
-}
-
-function getRiseForRow(ty: number, riseElapsedSec: number | undefined): number {
-  if (riseElapsedSec === undefined || riseElapsedSec >= 2.2) return 1;
-  // Flat-stack far-to-near pop-up rise stagger (~0.04s per row)
-  const delay = ty * 0.042;
-  return sampleFlapRise(riseElapsedSec - delay, 0.88);
-}
-
-function drawWallStampPlaque(
+function drawWallPlaque(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   text: string,
-  accentHex: string,
+  dotColor: string,
 ): void {
   ctx.save();
-  ctx.font = '700 8.5px Georgia, serif';
-  const w = Math.max(60, ctx.measureText(text).width + 24);
+  ctx.font = 'bold 8.5px monospace';
+  const w = Math.max(58, Math.ceil(ctx.measureText(text).width) + 22);
   const h = 15;
-  drawPaperRect(ctx, cx - w / 2, cy - h / 2, w, h, PAPER_COLORS.card, 2.5, 1.1, true);
-  // Small wax-dot accents with generous spacing from text
-  ctx.fillStyle = accentHex;
-  ctx.beginPath();
-  ctx.arc(cx - w / 2 + 6, cy, 1.8, 0, Math.PI * 2);
-  ctx.arc(cx + w / 2 - 6, cy, 1.8, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = PAPER_COLORS.ink;
+  const x = Math.round(cx - w / 2);
+  const y = Math.round(cy - h / 2);
+  pxBox(ctx, x, y, w, h, CP.surface, CP.outline, CP.cream);
+  pxRect(ctx, x + 1, y + h - 2, w - 2, 1, '#bd775e');
+  pxRect(ctx, x + 4, y + 6, 3, 3, dotColor);
+  pxRect(ctx, x + w - 7, y + 6, 3, 3, dotColor);
+  ctx.fillStyle = CP.ink;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, cx, cy + 0.5);
+  ctx.fillText(text, Math.round(cx), Math.round(cy) + 0.5);
   ctx.restore();
 }
 
-function drawPaperProp(
+function drawSteppedLampLight(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  color: string,
+  alpha: number,
+): void {
+  // Authentic pixel-stepped warm copper light (zero blurry gradients!)
+  const rx = Math.round(cx);
+  const ry = Math.round(cy);
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.globalAlpha = alpha * 0.45;
+  ctx.fillRect(rx - radius, ry - Math.round(radius * 0.6), radius * 2, Math.round(radius * 1.2));
+  ctx.globalAlpha = alpha * 0.7;
+  const r2 = Math.round(radius * 0.66);
+  ctx.fillRect(rx - r2, ry - Math.round(r2 * 0.6), r2 * 2, Math.round(r2 * 1.2));
+  ctx.globalAlpha = alpha;
+  const r3 = Math.round(radius * 0.36);
+  ctx.fillRect(rx - r3, ry - Math.round(r3 * 0.6), r3 * 2, Math.round(r3 * 1.2));
+  ctx.restore();
+}
+
+function drawProp(
   ctx: CanvasRenderingContext2D,
   kind: string,
   tx: number,
   ty: number,
   params: OfficeSceneParams,
-  shadowHex: string,
-  glowPools: Array<{ x: number; y: number; r: number; color: string; alpha: number }>,
+  lampQueue: Array<{ x: number; y: number; r: number; color: string; alpha: number }>,
 ): void {
   const s = TILE_SIZE;
   const px = tx * s;
   const py = ty * s;
-  const t = params.timeMs;
-  const rise = getRiseForRow(ty, params.riseElapsedSec);
+  const t = params.reducedMotion ? 0 : params.timeMs;
+  const signals = params.worldSignals;
 
   if (kind === 'glass_wall') {
-    drawContactPool(ctx, px + s / 2, py + 28, s * 0.52, 5, shadowHex, 0.25);
-    withHingeRise(ctx, px + s / 2, py + 28, rise, () => {
-      // Frosted translucent tissue glass panel
-      ctx.save();
-      ctx.fillStyle = 'rgba(219, 237, 244, 0.52)';
-      ctx.fillRect(px, py + 7, s, 19);
-      ctx.fillStyle = 'rgba(251, 246, 234, 0.45)';
-      ctx.beginPath();
-      ctx.moveTo(px + 4, py + 25);
-      ctx.lineTo(px + 13, py + 8);
-      ctx.lineTo(px + 18, py + 8);
-      ctx.lineTo(px + 9, py + 25);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = PAPER_COLORS.ink;
-      ctx.lineWidth = 1.2;
-      ctx.strokeRect(px + 0.5, py + 7.5, s - 1, 18);
-      // Lower slate sill
-      drawPaperRect(ctx, px, py + 23, s, 6, '#5c6b7a', 1, 1.1);
-      // Tiny cream masking tape tabs
-      ctx.fillStyle = hexToRgba(PAPER_COLORS.core, 0.78);
-      ctx.fillRect(px + 2, py + 21, 5, 4);
-      ctx.fillRect(px + s - 7, py + 21, 5, 4);
-      ctx.restore();
-    });
+    pxRect(ctx, px, py + 24, s, 6, CP.shadow);
+    pxRect(ctx, px, py + 7, s, 17, 'rgba(176, 152, 186, 0.42)');
+    pxRect(ctx, px + 3, py + 8, 4, 15, 'rgba(255, 240, 191, 0.35)');
+    pxRect(ctx, px, py + 7, s, 2, CP.cream);
+    pxRect(ctx, px, py + 6, s, 1, CP.outline);
+    pxBox(ctx, px, py + 22, s, 7, CP.steel, CP.outline, CP.steelLight);
+    // Story choice memory badge on Server Room glass (x=3, y=5)
+    if (tx === 3 && ty === 5 && signals?.choicesMade.ch1_p0_response) {
+      if (signals.choicesMade.ch1_p0_response === 'int_cents') {
+        // Gleaming gold pixel coin badge!
+        pxBox(ctx, px + 11, py + 11, 10, 10, CP.glaze, CP.outline, CP.white);
+        pxRect(ctx, px + 14, py + 13, 4, 6, '#c48333');
+        pxRect(ctx, px + 15, py + 14, 2, 4, CP.cream);
+      } else {
+        // Red warning pixel tag
+        pxBox(ctx, px + 11, py + 11, 10, 10, CP.danger, CP.outline, '#e87886');
+        pxRect(ctx, px + 15, py + 13, 2, 4, CP.cream);
+        pxRect(ctx, px + 15, py + 18, 2, 2, CP.cream);
+      }
+    }
+    // Server Room commemorative 99.99% uptime plaque on glass (x=2, y=5)
+    if (tx === 2 && ty === 5 && (signals?.incidentsResolved ?? 0) > 0) {
+      pxBox(ctx, px + 3, py + 10, 26, 11, CP.success, CP.outline, '#6cb08c');
+      ctx.fillStyle = CP.cream;
+      ctx.font = 'bold 6.5px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('99.99%', px + 16, py + 15.5);
+    }
     return;
   }
 
   if (kind === 'door_locked') {
     const isSecurity = tx === 10;
-    const baseHex = isSecurity ? PAPER_COLORS.plum : PAPER_COLORS.teal;
-    const archX = px + 2;
-    const archY = py + 1;
-    const archW = s - 4;
-    const archH = s - 1;
-    // Outer frame
-    drawPaperRect(ctx, archX, archY, archW, archH, shadePaper(baseHex, 0.25), 4, 1.4, true, true);
-    // Inner recessed door panel
-    drawPaperRect(ctx, archX + 3, archY + 3, archW - 6, archH - 4, baseHex, 3, 1.1, true, true);
-    // Tiny cream window slit
-    ctx.fillStyle = hexToRgba(PAPER_COLORS.light, 0.5);
-    ctx.fillRect(archX + 10, archY + 7, 8, 5);
-    ctx.strokeStyle = PAPER_COLORS.ink;
-    ctx.lineWidth = 0.9;
-    ctx.strokeRect(archX + 10, archY + 7, 8, 5);
-    // Brass paper padlock
-    ctx.fillStyle = PAPER_COLORS.ochre;
-    ctx.strokeStyle = PAPER_COLORS.ink;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(px + s / 2, py + 19, 3.2, Math.PI, 0);
-    ctx.stroke();
-    drawPaperRect(ctx, px + s / 2 - 4, py + 19, 8, 6.5, PAPER_COLORS.ochre, 1.5, 1.1);
-    // Clean wall sign sitting directly on row 0 above the door (zero speckling!)
-    drawWallStampPlaque(
-      ctx,
-      px + s / 2,
-      py - 15,
-      isSecurity ? 'APPSEC' : 'SYS. DESIGN',
-      baseHex,
-    );
+    const base = isSecurity ? CP.plum : CP.teal;
+    const hi = isSecurity ? '#9c688a' : '#6ca3a0';
+    pxBox(ctx, px + 2, py + 1, s - 4, s - 1, base, CP.outline, hi);
+    pxBox(ctx, px + 6, py + 5, s - 12, s - 8, isSecurity ? '#4a2940' : '#284d4b', CP.outline);
+    // Tiny copper porthole slit
+    pxRect(ctx, px + 12, py + 8, 8, 5, CP.glaze);
+    pxRect(ctx, px + 13, py + 9, 4, 2, CP.cream);
+    // Brass padlock
+    pxRect(ctx, px + 13, py + 15, 6, 3, CP.glaze);
+    pxRect(ctx, px + 14, py + 16, 4, 2, '#4a2940');
+    pxBox(ctx, px + 12, py + 18, 8, 7, CP.glaze, CP.outline, CP.cream);
+    drawWallPlaque(ctx, px + s / 2, py - 15, isSecurity ? 'APPSEC' : 'SYS. DESIGN', base);
     return;
   }
 
   if (kind === 'server_rack') {
-    drawPaperCastShadow(ctx, px + 3, py + 3, s - 6, s - 5, shadowHex, 0.26 * Math.min(1, rise));
-    drawContactPool(ctx, px + s / 2, py + s - 2, 16, 6, shadowHex, 0.36 * Math.min(1, rise));
-    withHingeRise(ctx, px + s / 2, py + s - 2, rise, () => {
-      // Folded box side depth
-      drawPaperRect(ctx, px + 4, py - 2, s - 8, 5, '#596778', 1, 1.1);
-      // Rack main cardstock body
-      drawPaperRect(ctx, px + 3, py + 2, s - 6, s - 4, '#364456', 2.5, 1.4, true);
-      const blink = Math.floor(t / (params.incidentActive ? 190 : 560) + tx * 2 + ty) % 2 === 0;
-      for (let row = 0; row < 4; row += 1) {
-        ctx.fillStyle = '#202936';
-        ctx.fillRect(px + 6, py + 6 + row * 5.5, s - 12, 3.8);
-        const ledColor = params.incidentActive
-          ? blink
-            ? '#f06773'
-            : '#8d2b36'
-          : blink && row % 2 === 0
-            ? '#74c68f'
-            : '#ffc45a';
-        ctx.fillStyle = ledColor;
-        ctx.fillRect(px + 8, py + 7.2 + row * 5.5, 3, 1.8);
-        ctx.fillRect(px + 13, py + 7.2 + row * 5.5, 2, 1.8);
-      }
-      if (params.incidentActive || params.themeMode !== 'day') {
-        glowPools.push({
-          x: px + s / 2,
-          y: py + 15,
-          r: params.incidentActive ? 42 : 30,
-          color: params.incidentActive ? '#f43f5e' : '#74c68f',
-          alpha: params.incidentActive ? 0.28 : 0.16,
-        });
-      }
-    });
+    // Berry drop shadow
+    pxRect(ctx, px + 5, py + s - 4, s - 6, 5, CP.shadow);
+    pxBox(ctx, px + 3, py + 1, s - 6, s - 3, CP.steel, CP.outline, CP.steelLight);
+    pxRect(ctx, px + 4, py + 2, s - 8, 3, CP.steelLight);
+    // Slow <= 2 Hz safe pulse during P0
+    const blink = Math.floor(t / (params.incidentActive ? 420 : 620) + tx + ty) % 2 === 0;
+    for (let row = 0; row < 4; row += 1) {
+      pxRect(ctx, px + 6, py + 6 + row * 5, s - 12, 4, '#292136');
+      const led = params.incidentActive
+        ? blink
+          ? '#f06875'
+          : CP.dangerDark
+        : blink && row % 2 === 0
+          ? '#72c995'
+          : CP.glaze;
+      pxRect(ctx, px + 8, py + 7 + row * 5, 3, 2, led);
+      pxRect(ctx, px + 13, py + 7 + row * 5, 2, 2, '#8d7881');
+    }
+    if (params.incidentActive && !params.reducedMotion) {
+      // Stepped pixel smoke/spark puffs (slow 4 fps)
+      const frame = Math.floor(t / 250 + tx) % 4;
+      pxRect(ctx, px + 10 + frame, py - 2 - frame * 2, 3, 3, '#f6c580');
+      pxRect(ctx, px + 18 - frame, py - 4 - frame * 2, 3, 3, '#f06875');
+    }
+    if (params.incidentActive || params.themeMode === 'night') {
+      lampQueue.push({
+        x: px + s / 2,
+        y: py + 16,
+        r: params.incidentActive ? 34 : 26,
+        color: params.incidentActive ? '#e85b6d' : '#f6c580',
+        alpha: params.incidentActive ? 0.14 : 0.12,
+      });
+    }
     return;
   }
 
   if (kind === 'war_screen') {
-    // Framed dark slate paper screen mounted on wall/stand
-    drawPaperRect(ctx, px + 1, py + 3, s - 2, s - 7, '#2d3748', 2.5, 1.3, true);
-    const activeGlow = params.currentSprint === 4 || tx >= 19 || params.incidentActive;
-    ctx.fillStyle = params.incidentActive ? '#4a1b24' : activeGlow ? '#1c2b3d' : '#354152';
-    ctx.fillRect(px + 3, py + 5, s - 6, s - 11);
+    pxBox(ctx, px + 1, py + 3, s - 2, s - 7, '#241b2c', CP.outline, '#6b5370');
+    const lit =
+      params.currentSprint === 4 || tx >= 19 || params.incidentActive;
+    pxRect(
+      ctx,
+      px + 3,
+      py + 5,
+      s - 6,
+      s - 11,
+      params.incidentActive ? '#4a1b2b' : lit ? '#1e2c36' : '#3a2d42',
+    );
     for (let i = 0; i < 4; i += 1) {
-      const h = 4 + Math.floor(Math.abs(Math.sin(t / 460 + i * 1.1 + tx)) * 10);
-      ctx.fillStyle = params.incidentActive
-        ? '#eb6b75'
-        : activeGlow
-          ? i % 2 === 0
-            ? '#ffc45a'
-            : '#7ec4a0'
-          : '#8494a7';
-      ctx.fillRect(px + 5.5 + i * 5.2, py + 21 - h, 3.6, h);
+      const h =
+        4 + Math.floor(Math.abs(Math.sin(t / 520 + i * 1.15 + tx)) * 10);
+      pxRect(
+        ctx,
+        px + 5 + i * 6,
+        py + 21 - h,
+        4,
+        h,
+        params.incidentActive
+          ? '#eb6a7a'
+          : lit
+            ? i % 2 === 0
+              ? CP.glaze
+              : '#72c995'
+            : '#756280',
+      );
     }
-    if (activeGlow && (params.themeMode !== 'day' || params.incidentActive)) {
-      glowPools.push({
+    if (lit && (params.themeMode !== 'day' || params.incidentActive)) {
+      lampQueue.push({
         x: px + s / 2,
-        y: py + 14,
-        r: 40,
-        color: params.incidentActive ? '#ef5d69' : '#ffc45a',
-        alpha: 0.24,
+        y: py + 16,
+        r: 32,
+        color: params.incidentActive ? '#e85b6d' : CP.glaze,
+        alpha: 0.15,
       });
     }
     return;
@@ -593,185 +683,303 @@ function drawPaperProp(
 
   if (kind === 'desk') {
     const isPlayerPc = tx === 4 && ty === 10;
+    const isPlayerSideDesk = tx === 3 && ty === 10;
     const isServerTerminal = tx === 3 && ty === 3;
-    drawPaperCastShadow(ctx, px + 1, py + 8, s - 2, 20, shadowHex, 0.24 * Math.min(1, rise));
-    drawContactPool(ctx, px + s / 2, py + 27, 17, 6, shadowHex, 0.35 * Math.min(1, rise));
-    withHingeRise(ctx, px + s / 2, py + 28, rise, () => {
-      // Folded oak volume desk top + dark walnut front apron
-      drawPaperRect(ctx, px + 1, py + 18, s - 2, 10, '#855f42', 1.5, 1.2);
-      drawPaperRect(ctx, px + 1, py + 7, s - 2, 15, '#b6895e', 2, 1.4, true);
-      // Printed woodgrain highlight strip on desk
-      ctx.fillStyle = 'rgba(251, 246, 234, 0.22)';
-      ctx.fillRect(px + 3, py + 9, s - 6, 3);
+    const isHelenaSideDesk = tx === 7 && ty === 7;
+    const isRafaelSideDesk = tx === 17 && ty === 8;
 
-      if (isPlayerPc) {
-        const sprint = params.currentSprint;
-        if (sprint === 1) {
-          drawPaperRect(ctx, px + 7, py + 1, 18, 12, '#344155', 2, 1.3);
-          ctx.fillStyle = '#253244';
-          ctx.fillRect(px + 9, py + 3, 14, 8);
-          ctx.fillStyle = '#ffc45a';
-          ctx.fillRect(px + 11, py + 5, 6, 1.5);
-          ctx.fillStyle = '#8ec5a8';
-          ctx.fillRect(px + 11, py + 8, 9, 1.5);
-        } else if (sprint === 2) {
-          drawPaperRect(ctx, px + 1, py + 1, 14, 11, '#344155', 1.5, 1.2);
-          drawPaperRect(ctx, px + 17, py + 1, 14, 11, '#344155', 1.5, 1.2);
-          ctx.fillStyle = '#7ec4a0';
-          ctx.fillRect(px + 3, py + 3, 10, 7);
-          ctx.fillStyle = '#ffc45a';
-          ctx.fillRect(px + 19, py + 3, 10, 7);
-        } else {
-          drawPaperRect(ctx, px + 0.5, py, 31, 12, '#2f3b4d', 2, 1.3);
-          ctx.fillStyle = sprint === 4 ? '#4d5b91' : '#3a7573';
-          ctx.fillRect(px + 2.5, py + 2, 27, 8);
-          ctx.fillStyle = PAPER_COLORS.light;
-          ctx.fillRect(px + 5, py + 4, 12, 1.5);
-          ctx.fillStyle = PAPER_COLORS.core;
-          ctx.fillRect(px + 5, py + 7, 19, 1.5);
-        }
-        // Paper keyboard + tiny coral sticky note
-        drawPaperRect(ctx, px + 9, py + 15, 14, 4.5, PAPER_COLORS.card, 1, 0.9);
-        ctx.fillStyle = '#e5a454';
-        ctx.fillRect(px + 24, py + 14, 4.5, 4.5);
-        glowPools.push({
-          x: px + s / 2,
-          y: py + 10,
-          r: params.themeMode === 'night' ? 52 : 34,
-          color: '#ffc45a',
-          alpha: params.themeMode === 'night' ? 0.34 : 0.14,
-        });
-      } else if (isServerTerminal) {
-        drawPaperRect(ctx, px + 4, py, 24, 14, '#2d3748', 2, 1.3);
-        ctx.fillStyle = params.incidentActive ? '#8f2936' : '#2a5a4d';
-        ctx.fillRect(px + 6, py + 2, 20, 10);
-        ctx.fillStyle = params.incidentActive ? '#ffc45a' : '#8fd3aa';
-        ctx.fillRect(px + 8, py + 4.5, 10, 1.8);
-        ctx.fillRect(px + 8, py + 8, 14, 1.8);
-        glowPools.push({
-          x: px + s / 2,
-          y: py + 8,
-          r: 44,
-          color: params.incidentActive ? '#f43f5e' : '#74c68f',
-          alpha: params.incidentActive ? 0.32 : params.themeMode === 'night' ? 0.25 : 0.12,
-        });
+    // Crisp berry floor shadow
+    pxRect(ctx, px + 3, py + 23, s - 3, 6, CP.shadow);
+    // Desk apron & legs
+    pxBox(ctx, px + 2, py + 18, s - 4, 10, '#6e4244', CP.outline);
+    pxRect(ctx, px + 4, py + 23, 4, 5, CP.outline);
+    pxRect(ctx, px + s - 8, py + 23, 4, 5, CP.outline);
+    // Warm copper desk top
+    pxBox(ctx, px + 1, py + 8, s - 2, 13, '#b8765b', CP.outline, CP.high);
+    pxRect(ctx, px + 3, py + 10, s - 6, 2, '#d4956c');
+
+    if (isPlayerPc) {
+      const sprint = params.currentSprint;
+      if (sprint === 1) {
+        pxBox(ctx, px + 7, py + 1, 18, 12, '#302033', CP.outline, '#6f5370');
+        pxRect(ctx, px + 9, py + 3, 14, 8, '#1e2c36');
+        pxRect(ctx, px + 11, py + 5, 6, 2, CP.glaze);
+        pxRect(ctx, px + 11, py + 8, 9, 2, '#72c995');
+      } else if (sprint === 2) {
+        pxBox(ctx, px + 1, py + 1, 14, 11, '#302033', CP.outline, '#6f5370');
+        pxBox(ctx, px + 17, py + 1, 14, 11, '#302033', CP.outline, '#6f5370');
+        pxRect(ctx, px + 3, py + 3, 10, 7, '#72c995');
+        pxRect(ctx, px + 19, py + 3, 10, 7, CP.glaze);
       } else {
-        // NPC desk monitor + cute tiny cup
-        drawPaperRect(ctx, px + 8, py + 2, 16, 11, '#344155', 1.5, 1.2);
-        ctx.fillStyle = '#7b99b5';
-        ctx.fillRect(px + 10, py + 4, 12, 7);
-        ctx.fillStyle = PAPER_COLORS.core;
-        ctx.fillRect(px + 25, py + 13, 4, 4);
+        pxBox(ctx, px, py, 32, 12, '#2a1d30', CP.outline, '#7c5d80');
+        pxRect(
+          ctx,
+          px + 2,
+          py + 2,
+          28,
+          8,
+          sprint === 4 ? '#373161' : '#254a4d',
+        );
+        pxRect(ctx, px + 4, py + 4, 13, 2, CP.glaze);
+        pxRect(ctx, px + 4, py + 7, 20, 2, CP.cream);
       }
-    });
+      // Keyboard (upgrades at 10+ Clean Code stars!)
+      const hasGlowKb = (signals?.cleanCodeCount ?? 0) >= 10;
+      pxBox(
+        ctx,
+        px + 9,
+        py + 15,
+        14,
+        4,
+        hasGlowKb ? CP.glaze : CP.cream,
+        CP.outline,
+      );
+      lampQueue.push({
+        x: px + s / 2,
+        y: py + 14,
+        r: params.themeMode === 'night' ? 44 : 28,
+        color: CP.glaze,
+        alpha: params.themeMode === 'night' ? 0.24 : 0.12,
+      });
+    } else if (isPlayerSideDesk) {
+      // Environmental storytelling trophies from Clean Code stars!
+      const clean = signals?.cleanCodeCount ?? 0;
+      // Default neat notebook
+      pxBox(ctx, px + 4, py + 12, 8, 6, CP.cream, CP.outline);
+      if (clean >= 1) {
+        // Yellow rubber duck debugging buddy
+        pxBox(ctx, px + 14, py + 9, 6, 5, '#f6c580', CP.outline, CP.white);
+        pxRect(ctx, px + 19, py + 11, 2, 2, '#ae4f43');
+      }
+      if (clean >= 3) {
+        // Copper coffee mug
+        pxBox(ctx, px + 22, py + 10, 6, 6, '#ae4f43', CP.outline, '#dc9d6d');
+        pxRect(ctx, px + 23, py + 11, 4, 1, CP.cream);
+      }
+      if (clean >= 6) {
+        // Mini golden trophy
+        pxBox(ctx, px + 7, py + 3, 7, 6, CP.glaze, CP.outline, CP.white);
+        pxRect(ctx, px + 9, py + 9, 3, 3, '#c48333');
+      }
+      if (clean >= 10) {
+        // Tiny pixel desk succulent
+        pxBox(ctx, px + 20, py + 3, 7, 6, CP.leaf, CP.outline, CP.leafHi);
+      }
+    } else if (isServerTerminal) {
+      pxBox(ctx, px + 4, py, 24, 14, '#241b2c', CP.outline, '#7c6582');
+      pxRect(
+        ctx,
+        px + 6,
+        py + 2,
+        20,
+        10,
+        params.incidentActive ? '#701f33' : '#264d42',
+      );
+      pxRect(
+        ctx,
+        px + 8,
+        py + 4,
+        11,
+        2,
+        params.incidentActive ? CP.glaze : '#72c995',
+      );
+      pxRect(
+        ctx,
+        px + 8,
+        py + 8,
+        15,
+        2,
+        params.incidentActive ? '#f06875' : '#b5e3b0',
+      );
+      lampQueue.push({
+        x: px + s / 2,
+        y: py + 10,
+        r: 36,
+        color: params.incidentActive ? '#e85b6d' : '#72c995',
+        alpha: params.incidentActive ? 0.2 : 0.14,
+      });
+    } else if (isHelenaSideDesk && signals?.choicesMade.ch1_first_pr) {
+      // Standard monitor + choice-memory note!
+      pxBox(ctx, px + 5, py + 2, 13, 10, '#302033', CP.outline, '#6f5370');
+      pxRect(ctx, px + 7, py + 4, 9, 6, '#7ba3b8');
+      if (signals.choicesMade.ch1_first_pr === 'clean_careful') {
+        // Neat green checklist card
+        pxBox(ctx, px + 20, py + 8, 9, 10, '#d7ebd0', CP.outline, CP.white);
+        pxRect(ctx, px + 22, py + 10, 5, 1, CP.success);
+        pxRect(ctx, px + 22, py + 13, 5, 1, CP.success);
+        pxRect(ctx, px + 22, py + 15, 3, 1, CP.success);
+      } else {
+        // Stacked amber sticky notes
+        pxBox(ctx, px + 20, py + 10, 8, 7, CP.glaze, CP.outline, CP.cream);
+        pxBox(ctx, px + 22, py + 7, 7, 6, '#dc9d6d', CP.outline);
+      }
+    } else if (
+      isRafaelSideDesk &&
+      signals?.choicesMade.ch2_p0_comms === 'transparent_status'
+    ) {
+      // Green public status page monitor!
+      pxBox(ctx, px + 6, py + 1, 20, 12, '#302033', CP.outline, '#6f5370');
+      pxRect(ctx, px + 8, py + 3, 16, 8, CP.success);
+      pxRect(ctx, px + 10, py + 5, 12, 2, '#95e3a8');
+      pxRect(ctx, px + 10, py + 8, 8, 1, CP.cream);
+    } else {
+      // Standard cozy NPC monitor + tiny ceramic mug
+      pxBox(ctx, px + 8, py + 2, 15, 11, '#302033', CP.outline, '#6f5370');
+      pxRect(ctx, px + 10, py + 4, 11, 7, '#6f94ab');
+      pxRect(ctx, px + 11, py + 5, 4, 2, '#b0dce8');
+      pxBox(ctx, px + 25, py + 13, 4, 5, CP.cream, CP.outline);
+    }
     return;
   }
 
   if (kind === 'whiteboard') {
-    drawPaperCastShadow(ctx, px + 2, py + 6, s - 4, 20, shadowHex, 0.22 * Math.min(1, rise));
-    withHingeRise(ctx, px + s / 2, py + 26, rise, () => {
-      drawPaperRect(ctx, px + 1, py + 2, s - 2, s - 8, '#8a6443', 2, 1.3, true);
-      drawPaperRect(ctx, px + 3, py + 4, s - 6, s - 12, PAPER_COLORS.card, 1.5, 0.9, false);
-      // Curling pastel paper sticky notes
-      const notes = [
-        { x: 5, y: 7, c: '#8eb4c7', r: -0.06 },
-        { x: 13, y: 6.5, c: '#e8b85a', r: 0.08 },
-        { x: 20.5, y: 8, c: '#8fb388', r: -0.05 },
-        { x: 7, y: 15, c: '#d17d67', r: 0.07 },
-        { x: 15, y: 15, c: '#a997bd', r: -0.08 },
-      ];
-      for (const n of notes) {
-        ctx.save();
-        ctx.translate(px + n.x + 3, py + n.y + 3);
-        ctx.rotate(n.r);
-        ctx.fillStyle = 'rgba(62, 38, 24, 0.25)';
-        ctx.fillRect(-2, -2, 6, 6);
-        ctx.fillStyle = n.c;
-        ctx.fillRect(-3, -3, 6, 6);
-        ctx.restore();
-      }
-    });
+    pxRect(ctx, px + 3, py + 24, s - 4, 5, CP.shadow);
+    pxBox(ctx, px + 1, py + 2, s - 2, s - 7, '#80515d', CP.outline, CP.high);
+    pxBox(ctx, px + 3, py + 4, s - 6, s - 11, CP.cream, CP.outline);
+
+    // Live Sprint ticket sticky notes mapped across tiles (11,7) and (12,7)!
+    if (tx === 11 && signals && signals.sprintTicketStatuses.length > 0) {
+      // Draw mini header rule across left board
+      pxRect(ctx, px + 4, py + 6, s - 8, 1, '#c98863');
+      pxRect(ctx, px + 16, py + 6, 1, 14, '#d9b58f');
+      // Group tickets from sprintTicketStatuses
+      const todo: number[] = [];
+      const active: number[] = [];
+      const done: number[] = [];
+      signals.sprintTicketStatuses.forEach((st, idx) => {
+        if (st === 'production') done.push(idx);
+        else if (st === 'in_progress' || st === 'in_review') active.push(idx);
+        else todo.push(idx);
+      });
+      todo.slice(0, 3).forEach((idx, i) => {
+        pxBox(ctx, px + 5 + (i % 2) * 5, py + 9 + Math.floor(i / 2) * 6, 4, 4, CP.glaze, CP.outline);
+        void idx;
+      });
+      active.slice(0, 2).forEach((_, i) => {
+        pxBox(ctx, px + 18, py + 9 + i * 6, 6, 4, '#dc9d6d', CP.outline);
+      });
+      // Green done dots count overflows onto tile 12 nicely via static check below
+      done.slice(0, 3).forEach((idx, i) => {
+        const star = signals.sprintCleanFlags[idx];
+        pxBox(ctx, px + 4 + i * 7, py + 19, 5, 3, star ? CP.glaze : '#59a67d', CP.outline);
+      });
+    } else if (tx === 12 && signals && signals.sprintTicketStatuses.length > 0) {
+      pxRect(ctx, px + 4, py + 6, s - 8, 1, '#c98863');
+      signals.sprintTicketStatuses.forEach((st, idx) => {
+        const col = idx % 3;
+        const row = Math.floor(idx / 3);
+        const color =
+          st === 'production'
+            ? '#59a67d'
+            : st === 'in_progress' || st === 'in_review'
+              ? '#dc9d6d'
+              : CP.glaze;
+        pxBox(ctx, px + 5 + col * 8, py + 9 + row * 7, 6, 5, color, CP.outline);
+        if (signals.sprintCleanFlags[idx]) {
+          pxRect(ctx, px + 7 + col * 8, py + 10 + row * 7, 2, 2, CP.white);
+        }
+      });
+    } else {
+      // Fallback cozy sticky notes
+      pxBox(ctx, px + 5, py + 7, 6, 5, CP.glaze, CP.outline);
+      pxBox(ctx, px + 13, py + 8, 6, 5, '#59a67d', CP.outline);
+      pxBox(ctx, px + 21, py + 7, 5, 5, '#ae4f43', CP.outline);
+    }
     return;
   }
 
   if (kind === 'coffee') {
-    drawContactPool(ctx, px + s / 2, py + 28, 15, 5, shadowHex, 0.34 * Math.min(1, rise));
-    withHingeRise(ctx, px + s / 2, py + 28, rise, () => {
-      drawPaperRect(ctx, px + 2, py + 12, s - 4, 17, '#876042', 2, 1.3, true);
-      drawPaperRect(ctx, px + 7, py + 3, 18, 15, '#4c4643', 2, 1.3, true);
-      ctx.fillStyle = PAPER_COLORS.ochre;
-      ctx.fillRect(px + 9.5, py + 6, 13, 3.5);
-      // Cream paper cup
-      drawPaperRect(ctx, px + 13, py + 12, 6, 5.5, PAPER_COLORS.core, 1, 1);
-      // Animated curling tissue-paper steam wisps!
-      for (let i = 0; i < 3; i += 1) {
-        const phase = ((t / 950) + i * 0.33) % 1;
-        const sx = px + 14 + i * 3 + Math.sin(t / 320 + i * 2) * 2.2;
-        const sy = py + 10 - phase * 14;
-        ctx.fillStyle = hexToRgba(PAPER_COLORS.core, (1 - phase) * 0.65);
-        ctx.beginPath();
-        ctx.arc(sx, sy, 1.7 + phase * 1.4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    });
+    pxRect(ctx, px + 4, py + 25, s - 6, 5, CP.shadow);
+    pxBox(ctx, px + 2, py + 12, s - 4, 16, '#7a4b4f', CP.outline, CP.high);
+    pxBox(ctx, px + 7, py + 3, 18, 14, '#41273a', CP.outline, '#785a73');
+    pxRect(ctx, px + 10, py + 6, 12, 3, CP.glaze);
+    // Warm ceramic cup
+    pxBox(ctx, px + 13, py + 11, 6, 5, CP.cream, CP.outline);
+    // Stepped 5 fps steam pixels (cozy-pixel/scene.mjs)
+    for (let i = 0; i < 3; i += 1) {
+      const dy = params.reducedMotion
+        ? i * 2
+        : Math.floor((t / 200) + i * 3) % 10;
+      pxRect(ctx, px + 13 + i * 3, py + 1 - dy, 2, 3, 'rgba(255, 240, 191, 0.72)');
+    }
     return;
   }
 
   if (kind === 'plant') {
-    // Slotted-cross paper plant (two intersecting foliage cards + round glue tab!)
-    const sway = Math.sin(t / 1100 + tx * 1.3 + ty) * 0.035;
-    drawContactPool(ctx, px + s / 2, py + 27, 13, 5, shadowHex, 0.34 * Math.min(1, rise));
-    // Pale cream round glue tab on the floor
-    ctx.fillStyle = hexToRgba(PAPER_COLORS.core, 0.68);
-    ctx.beginPath();
-    ctx.ellipse(px + s / 2, py + 27, 9, 4, 0, 0, Math.PI * 2);
-    ctx.fill();
-    withHingeRise(ctx, px + s / 2, py + 27, rise, () => {
-      // Terracotta folded pot
-      drawPaperRect(ctx, px + 10, py + 18, 12, 9, '#b56343', 2, 1.3, true);
-      drawPaperRect(ctx, px + 8.5, py + 16, 15, 4, '#c77454', 1.5, 1.2, true);
-      // Foliage with subtle paper sway
-      ctx.save();
-      ctx.translate(px + s / 2, py + 18);
-      ctx.rotate(sway);
-      // Back shaded slotted cross half
-      ctx.fillStyle = '#4e694a';
-      ctx.strokeStyle = PAPER_COLORS.ink;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.ellipse(-4, -7, 6.5, 9, -0.25, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      // Front scalloped foliage card
-      ctx.fillStyle = '#6c8b63';
-      ctx.beginPath();
-      ctx.arc(0, -10, 7.5, 0, Math.PI * 2);
-      ctx.arc(-6, -5, 5.2, 0, Math.PI * 2);
-      ctx.arc(6, -5, 5.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      // Warm cream lit rim on upper left + tiny ochre flower/bud accents
-      ctx.strokeStyle = hexToRgba(PAPER_COLORS.core, 0.7);
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(-1, -10.5, 6, Math.PI * 0.9, Math.PI * 1.65);
-      ctx.stroke();
-      ctx.fillStyle = '#e5b254';
-      ctx.beginPath();
-      ctx.arc(-3, -7, 1.6, 0, Math.PI * 2);
-      ctx.arc(4, -9, 1.4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    });
+    const sway = params.reducedMotion
+      ? 0
+      : Math.floor(t / 600 + tx) % 2 === 0
+        ? 0
+        : 1;
+    pxRect(ctx, px + 7, py + 24, 18, 5, CP.shadow);
+    // Terracotta pot
+    pxBox(ctx, px + 10, py + 18, 12, 9, CP.accent, CP.outline, CP.high);
+    pxBox(ctx, px + 8, py + 16, 16, 4, '#c46050', CP.outline, CP.glaze);
+    // Crisp stepped pixel foliage
+    pxBox(ctx, px + 6 + sway, py + 8, 20, 10, CP.leaf, CP.outline);
+    pxBox(ctx, px + 8 + sway, py + 4, 16, 9, CP.sage, CP.outline, CP.leafHi);
+    pxRect(ctx, px + 10 + sway, py + 6, 5, 3, CP.leafHi);
+    pxRect(ctx, px + 17 + sway, py + 10, 4, 3, CP.glaze);
   }
 }
 
-function drawPaperPuppet(
+function drawIntentBubble(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  topY: number,
+  symbol: string,
+  urgent: boolean,
+): void {
+  const w = symbol.length > 2 ? 26 : 20;
+  const h = 15;
+  const x = Math.round(cx - w / 2);
+  const y = Math.round(topY - h);
+  pxBox(
+    ctx,
+    x,
+    y,
+    w,
+    h,
+    urgent ? CP.danger : CP.cream,
+    CP.outline,
+    urgent ? '#e87886' : CP.white,
+  );
+  pxRect(ctx, Math.round(cx) - 2, y + h, 4, 2, CP.outline);
+  pxRect(ctx, Math.round(cx) - 1, y + h - 1, 2, 2, urgent ? CP.danger : CP.cream);
+  ctx.fillStyle = urgent ? CP.cream : CP.ink;
+  ctx.font = 'bold 8.5px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(symbol, Math.round(cx), y + Math.floor(h / 2) + 0.5);
+}
+
+function cueIconSymbol(
+  icon: 'coffee' | 'board' | 'review' | 'sync' | 'alert' | 'chat',
+): string {
+  switch (icon) {
+    case 'coffee':
+      return '☕';
+    case 'board':
+      return '■';
+    case 'review':
+      return '<>';
+    case 'sync':
+      return '···';
+    case 'alert':
+      return '!!';
+    case 'chat':
+      return '!';
+  }
+}
+
+function drawCozyCharacter(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
+  facing: 'down' | 'up' | 'left' | 'right',
   colors: {
     shirt: string;
+    shirtShade: string;
     hair: string;
     skin: string;
     accent?: string;
@@ -780,188 +988,223 @@ function drawPaperPuppet(
   },
   moving: boolean,
   timeMs: number,
-  shadowHex: string,
-  rise: number,
+  reducedMotion: boolean,
   labelInfo?: { text: string; offsetY?: number; isPlayer?: boolean },
   highlight?: boolean,
+  intentBubble?: { symbol: string; urgent: boolean } | null,
 ): void {
-  const px = x * TILE_SIZE;
-  const py = y * TILE_SIZE;
-  const cx = px + 16;
-  const footY = py + 28;
-  const bob = moving ? Math.sin(timeMs / 95) * 1.5 : Math.sin(timeMs / 1000 + x * 2) * 0.6;
-  const tilt = moving ? Math.sin(timeMs / 110) * 0.065 : 0;
-  const legStep = moving ? Math.sin(timeMs / 95) * 2.5 : 0;
-  const blink = (Math.floor(timeMs / 2400 + x * 3 + y) % 7) === 0 && (timeMs % 2400) < 120;
+  const px = Math.round(x * TILE_SIZE);
+  const py = Math.round(y * TILE_SIZE);
+  // Crisp 8 fps cel step (cozy-pixel pack motion rule!)
+  const cel = reducedMotion ? 0 : Math.floor(timeMs / 125);
+  const stride = moving ? (cel % 2 === 0 ? 1 : -1) : 0;
+  const bob = moving ? (cel % 2 === 0 ? -1 : 0) : !reducedMotion && Math.floor(timeMs / 900 + x) % 2 === 0 ? 0 : 1;
+  const blink =
+    !reducedMotion &&
+    facing !== 'up' &&
+    Math.floor(timeMs / 2600 + x * 3 + y) % 6 === 0 &&
+    timeMs % 2600 < 120;
 
-  // Contact shadow & pale cream round glue tab on the floor
-  drawContactPool(ctx, cx, footY, 12, 4.8, shadowHex, 0.42 * Math.min(1, rise));
-  ctx.save();
-  ctx.fillStyle = highlight
-    ? 'rgba(255, 212, 118, 0.92)'
-    : hexToRgba(PAPER_COLORS.core, 0.85);
-  ctx.strokeStyle = highlight ? PAPER_COLORS.accent : hexToRgba(PAPER_COLORS.ink, 0.55);
-  ctx.lineWidth = highlight ? 2 : 1;
-  ctx.beginPath();
-  ctx.ellipse(cx, footY, highlight ? 13 : 10, 4.2, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
+  // Berry ground shadow
+  pxRect(ctx, px + 7, py + 26, 18, 4, CP.shadow);
+  if (highlight) {
+    pxBox(ctx, px + 5, py + 24, 22, 7, 'rgba(246, 197, 128, 0.35)', CP.glaze);
+  }
 
-  withHingeRise(ctx, cx, footY, rise, () => {
-    ctx.save();
-    ctx.translate(cx, footY + bob);
-    ctx.rotate(tilt);
+  // Legs (outlined crisp pixel rectangles)
+  pxBox(ctx, px + 9, py + 21 + Math.max(0, stride), 6, 6, '#38243a', CP.outline);
+  pxBox(ctx, px + 17, py + 21 + Math.max(0, -stride), 6, 6, '#38243a', CP.outline);
 
-    // Subtle folded cardboard back edge offset
-    ctx.fillStyle = hexToRgba(shadePaper(colors.shirt, 0.42), 0.7);
-    ctx.beginPath();
-    ctx.roundRect(-8.5, -17, 19, 13, 4);
-    ctx.fill();
+  // Arms
+  pxBox(ctx, px + 5, py + 13 + bob, 4, 8, colors.shirtShade, CP.outline);
+  pxBox(ctx, px + 23, py + 13 + bob, 4, 8, colors.shirtShade, CP.outline);
 
-    // Two alternating cut-paper leg cards
-    drawPaperRect(ctx, -6, -7 + Math.max(0, legStep), 4.6, 7, '#433834', 1.5, 1.1, false);
-    drawPaperRect(ctx, 1.4, -7 + Math.max(0, -legStep), 4.6, 7, '#433834', 1.5, 1.1, false);
+  // Torso jacket with copper top lit pixel ramp
+  pxBox(ctx, px + 8, py + 12 + bob, 16, 11, colors.shirt, CP.outline, colors.accent ?? CP.cream);
+  pxRect(ctx, px + 9, py + 20 + bob, 14, 2, colors.shirtShade);
+  if (facing !== 'up') {
+    // Shirt collar V
+    pxRect(ctx, px + 13, py + 13 + bob, 6, 2, CP.cream);
+    pxRect(ctx, px + 15, py + 15 + bob, 2, 2, colors.skin);
+  }
 
-    // Torso paper card (shirt/jacket with tiny collar fold)
-    drawPaperRect(ctx, -8.5, -17, 17, 11.5, colors.shirt, 3.5, 1.4, true);
-    // Collar detail
-    ctx.fillStyle = tintPaper(colors.accent ?? colors.shirt, 0.55);
-    ctx.beginPath();
-    ctx.moveTo(-4, -17);
-    ctx.lineTo(0, -13);
-    ctx.lineTo(4, -17);
-    ctx.closePath();
-    ctx.fill();
+  // Head
+  pxBox(ctx, px + 8, py + 2 + bob, 16, 12, colors.skin, CP.outline);
+  // Hair crown + lit copper rim
+  pxBox(ctx, px + 7, py + bob, 18, 6, colors.hair, CP.outline, '#6b4d68');
+  if (facing === 'up') {
+    // Full hair back when facing away
+    pxRect(ctx, px + 8, py + 5 + bob, 16, 7, colors.hair);
+  } else {
+    // Side hair locks
+    pxRect(ctx, px + 7, py + 5 + bob, 3, 5, colors.hair);
+    pxRect(ctx, px + 22, py + 5 + bob, 3, 5, colors.hair);
 
-    // Little side arms
-    drawPaperRect(ctx, -11.5, -15.5, 3.5, 7.5, shadePaper(colors.shirt, 0.08), 1.5, 1.1);
-    drawPaperRect(ctx, 8, -15.5, 3.5, 7.5, shadePaper(colors.shirt, 0.08), 1.5, 1.1);
-
-    // Rounded head cardstock cutout
-    ctx.fillStyle = colors.skin;
-    ctx.strokeStyle = PAPER_COLORS.ink;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.roundRect(-8, -29.5, 16, 13.5, 6);
-    ctx.fill();
-    ctx.stroke();
-
-    // Hair bangs + crown
-    ctx.fillStyle = colors.hair;
-    ctx.beginPath();
-    ctx.roundRect(-8.8, -32.2, 17.6, 8, [7, 7, 3, 3]);
-    ctx.fill();
-    ctx.stroke();
-    // Lit-side cream highlight on upper left of hair
-    ctx.strokeStyle = hexToRgba(PAPER_COLORS.core, 0.65);
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.arc(-2.5, -27.5, 5.2, Math.PI * 1.05, Math.PI * 1.6);
-    ctx.stroke();
-
-    // Rosy paper cheeks
-    ctx.fillStyle = 'rgba(214, 116, 98, 0.45)';
-    ctx.beginPath();
-    ctx.arc(-4.6, -20.5, 1.7, 0, Math.PI * 2);
-    ctx.arc(4.6, -20.5, 1.7, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Eyes (with blink!)
-    ctx.fillStyle = PAPER_COLORS.ink;
+    // Eye offsets follow facing direction
+    const eyeShift = facing === 'left' ? -2 : facing === 'right' ? 2 : 0;
     if (blink) {
-      ctx.fillRect(-4.5, -22.5, 2.5, 1);
-      ctx.fillRect(2, -22.5, 2.5, 1);
+      pxRect(ctx, px + 11 + eyeShift, py + 9 + bob, 3, 1, CP.outline);
+      pxRect(ctx, px + 18 + eyeShift, py + 9 + bob, 3, 1, CP.outline);
     } else {
-      ctx.beginPath();
-      ctx.arc(-3.2, -22.5, 1.35, 0, Math.PI * 2);
-      ctx.arc(3.2, -22.5, 1.35, 0, Math.PI * 2);
-      ctx.fill();
+      pxRect(ctx, px + 11 + eyeShift, py + 8 + bob, 2, 3, CP.outline);
+      pxRect(ctx, px + 19 + eyeShift, py + 8 + bob, 2, 3, CP.outline);
     }
+    // Warm rosy pixel cheeks
+    pxRect(ctx, px + 9 + eyeShift, py + 10 + bob, 2, 2, '#d48778');
+    pxRect(ctx, px + 21 + eyeShift, py + 10 + bob, 2, 2, '#d48778');
 
-    // Smile
-    ctx.strokeStyle = PAPER_COLORS.ink;
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.arc(0, -20.4, 2.2, 0.2, Math.PI - 0.2);
-    ctx.stroke();
-
-    // Glasses / Headset details
     if (colors.glasses) {
-      ctx.strokeStyle = PAPER_COLORS.core;
-      ctx.lineWidth = 1.1;
-      ctx.strokeRect(-5.8, -24.5, 4.8, 3.8);
-      ctx.strokeRect(1, -24.5, 4.8, 3.8);
-      ctx.beginPath();
-      ctx.moveTo(-1, -22.8);
-      ctx.lineTo(1, -22.8);
-      ctx.stroke();
+      pxRect(ctx, px + 10 + eyeShift, py + 7 + bob, 5, 1, CP.cream);
+      pxRect(ctx, px + 17 + eyeShift, py + 7 + bob, 5, 1, CP.cream);
+      pxRect(ctx, px + 15 + eyeShift, py + 8 + bob, 2, 1, CP.cream);
     }
-    if (colors.headset) {
-      ctx.fillStyle = PAPER_COLORS.core;
-      ctx.strokeStyle = PAPER_COLORS.ink;
-      ctx.lineWidth = 0.9;
-      ctx.fillRect(-9.5, -25, 2.4, 5.2);
-      ctx.strokeRect(-9.5, -25, 2.4, 5.2);
-      ctx.beginPath();
-      ctx.moveTo(-8, -20.5);
-      ctx.lineTo(-3, -19);
-      ctx.stroke();
+  }
+
+  if (colors.headset) {
+    pxRect(ctx, px + 6, py + 6 + bob, 2, 5, CP.cream);
+    pxRect(ctx, px + 24, py + 6 + bob, 2, 5, CP.cream);
+    if (facing !== 'up') {
+      pxRect(ctx, px + 7, py + 11 + bob, 5, 1, CP.cream);
     }
+  }
 
-    ctx.restore();
-  });
-
-  // Clean paper ribbon name tag (with smart Y offset so labels never collide)
-  if (labelInfo && rise > 0.7) {
+  // Name plate
+  if (labelInfo) {
     ctx.save();
-    ctx.font = '700 8.8px Georgia, serif';
-    const w = ctx.measureText(labelInfo.text).width + 10;
+    ctx.font = 'bold 8.5px monospace';
+    const w = Math.ceil(ctx.measureText(labelInfo.text).width) + 10;
     const h = 13;
-    const lx = cx - w / 2;
-    const ly = footY + 3 + (labelInfo.offsetY ?? 0);
-    const bg = labelInfo.isPlayer ? '#a94e34' : PAPER_COLORS.card;
-    drawPaperRect(ctx, lx, ly, w, h, bg, 2.5, 1, false);
-    ctx.fillStyle = labelInfo.isPlayer ? PAPER_COLORS.core : PAPER_COLORS.ink;
+    const lx = Math.round(px + 16 - w / 2);
+    const ly = Math.round(py + 30 + (labelInfo.offsetY ?? 0));
+    pxBox(
+      ctx,
+      lx,
+      ly,
+      w,
+      h,
+      labelInfo.isPlayer ? CP.accent : CP.surface,
+      CP.outline,
+      labelInfo.isPlayer ? '#d97a66' : CP.cream,
+    );
+    ctx.fillStyle = labelInfo.isPlayer ? CP.cream : CP.ink;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(labelInfo.text, cx, ly + h / 2 + 0.5);
+    ctx.fillText(labelInfo.text, px + 16, ly + 7);
     ctx.restore();
+  }
+
+  // Observable intent bubble / emote (cleanly above head)
+  if (intentBubble) {
+    const bubbleOffset = labelInfo && (labelInfo.offsetY ?? 0) < -30 ? -18 : -4;
+    drawIntentBubble(ctx, px + 16, py + bubbleOffset, intentBubble.symbol, intentBubble.urgent);
   }
 }
 
 function drawQuestMarker(
   ctx: CanvasRenderingContext2D,
-  tx: number,
-  ty: number,
+  x: number,
+  y: number,
   text: string,
   urgent: boolean,
   timeMs: number,
+  reducedMotion: boolean,
 ): void {
-  const px = tx * TILE_SIZE + 16;
-  const floatY = Math.sin(timeMs / 260) * 3;
-  const py = ty * TILE_SIZE - 14 + floatY;
-  const bg = urgent ? PAPER_COLORS.rose : PAPER_COLORS.ochre;
+  const px = Math.round(x * TILE_SIZE + 16);
+  const floatY = reducedMotion ? 0 : Math.floor(Math.sin(timeMs / 240) * 2.5);
+  const py = Math.round(y * TILE_SIZE - 14 + floatY);
+  const bg = urgent ? CP.danger : CP.glaze;
+  const hi = urgent ? '#e87886' : CP.white;
+  const fg = urgent ? CP.cream : CP.ink;
 
-  ctx.save();
-  // Little paper tab pin below badge
-  ctx.fillStyle = bg;
-  ctx.strokeStyle = PAPER_COLORS.ink;
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(px - 4, py + 7);
-  ctx.lineTo(px + 4, py + 7);
-  ctx.lineTo(px, py + 12);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  pxBox(ctx, px - 10, py - 9, 20, 16, bg, CP.outline, hi);
+  pxRect(ctx, px - 3, py + 7, 6, 3, CP.outline);
+  pxRect(ctx, px - 2, py + 6, 4, 3, bg);
 
-  drawPaperRect(ctx, px - 11, py - 9, 22, 17, bg, 3.5, 1.3, true);
-  ctx.fillStyle = PAPER_COLORS.core;
-  ctx.font = '700 10.5px Georgia, serif';
+  ctx.fillStyle = fg;
+  ctx.font = 'bold 10px monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, px, py);
+  ctx.fillText(text, px, py - 1);
+}
+
+function drawFestoonLights(
+  ctx: CanvasRenderingContext2D,
+  timeMs: number,
+  reducedMotion: boolean,
+): void {
+  const startX = 9 * TILE_SIZE + 4;
+  const endX = 15 * TILE_SIZE - 4;
+  const y = 7 * TILE_SIZE - 8;
+  pxRect(ctx, startX, y, endX - startX, 1, CP.outline);
+  const bulbs = 7;
+  for (let i = 0; i < bulbs; i += 1) {
+    const bx = Math.round(startX + (i / (bulbs - 1)) * (endX - startX));
+    const sag = Math.round(Math.sin((i / (bulbs - 1)) * Math.PI) * 3);
+    const pulse = reducedMotion ? true : (Math.floor(timeMs / 550) + i) % 2 === 0;
+    pxRect(ctx, bx - 2, y + sag, 4, 4, CP.outline);
+    pxRect(ctx, bx - 1, y + sag + 1, 2, 2, pulse ? CP.cream : CP.glaze);
+  }
+}
+
+function drawDeployConfetti(
+  ctx: CanvasRenderingContext2D,
+  signals: OfficeWorldSignals,
+  timeMs: number,
+): void {
+  const remaining = signals.deployCelebrationUntilMs - timeMs;
+  if (remaining <= 0) return;
+  const elapsed = Math.max(0, (2600 - remaining) / 1000);
+  const origin =
+    signals.deployTargetStation === 'server_terminal'
+      ? { x: 3.5 * TILE_SIZE, y: 3 * TILE_SIZE }
+      : { x: 4.5 * TILE_SIZE, y: 10 * TILE_SIZE };
+  const colors = [CP.glaze, CP.cream, CP.sage, CP.accent, '#72c995'];
+  for (let i = 0; i < 18; i += 1) {
+    const angle = (i / 18) * Math.PI * 2;
+    const speed = 26 + (i % 4) * 14;
+    const x = Math.round(origin.x + Math.cos(angle) * speed * elapsed);
+    const y = Math.round(
+      origin.y - 12 + Math.sin(angle) * speed * 0.55 * elapsed - 22 * elapsed + 38 * elapsed * elapsed,
+    );
+    pxRect(ctx, x, y, i % 3 === 0 ? 4 : 3, 3, colors[i % colors.length]);
+  }
+}
+
+function drawClickReticle(
+  ctx: CanvasRenderingContext2D,
+  cm: ClickMarkState,
+  timeMs: number,
+): void {
+  const fadeOut =
+    cm.fadeOutAt !== null ? Math.max(0, 1 - (timeMs - cm.fadeOutAt) / 650) : 1;
+  if (fadeOut <= 0.05) return;
+  const px = cm.x * TILE_SIZE;
+  const py = cm.y * TILE_SIZE;
+  ctx.save();
+  ctx.globalAlpha = fadeOut;
+  // Crisp stepped pixel corner brackets on the floor tile
+  const c = CP.cream;
+  const e = CP.outline;
+  // Top-left
+  pxRect(ctx, px + 3, py + 3, 7, 3, e);
+  pxRect(ctx, px + 3, py + 3, 3, 7, e);
+  pxRect(ctx, px + 4, py + 4, 5, 1, c);
+  pxRect(ctx, px + 4, py + 4, 1, 5, c);
+  // Top-right
+  pxRect(ctx, px + 22, py + 3, 7, 3, e);
+  pxRect(ctx, px + 26, py + 3, 3, 7, e);
+  pxRect(ctx, px + 23, py + 4, 5, 1, c);
+  pxRect(ctx, px + 27, py + 4, 1, 5, c);
+  // Bottom-left
+  pxRect(ctx, px + 3, py + 26, 7, 3, e);
+  pxRect(ctx, px + 3, py + 22, 3, 7, e);
+  pxRect(ctx, px + 4, py + 27, 5, 1, c);
+  pxRect(ctx, px + 4, py + 23, 1, 5, c);
+  // Bottom-right
+  pxRect(ctx, px + 22, py + 26, 7, 3, e);
+  pxRect(ctx, px + 26, py + 22, 3, 7, e);
+  pxRect(ctx, px + 23, py + 27, 5, 1, c);
+  pxRect(ctx, px + 27, py + 23, 1, 5, c);
   ctx.restore();
 }
 
@@ -971,212 +1214,224 @@ export function drawOfficeScene(
 ): void {
   const width = MAP_COLS * TILE_SIZE;
   const height = MAP_ROWS * TILE_SIZE;
-  const shadowHex = getShadowTint(params.themeMode);
-  const glowPools: Array<{ x: number; y: number; r: number; color: string; alpha: number }> = [];
+  const reduced = Boolean(params.reducedMotion);
+  const lampQueue: Array<{ x: number; y: number; r: number; color: string; alpha: number }> = [];
 
   ctx.clearRect(0, 0, width, height);
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'medium';
+  ctx.imageSmoothingEnabled = false;
 
-  // 1. Cached fibrous printed ground & diorama walls
-  const ground = getGroundCache(params.currentSprint);
-  ctx.drawImage(ground, 0, 0);
+  // 1. Cached Cozy Pixel ground, plum brick walls, arched windows & sunbeams
+  const bg = getOfficeFloorCache(params.currentSprint, params.themeMode);
+  ctx.drawImage(bg, 0, 0);
 
-  // 2. Stamped room wall/floor plaques (cleanly separated from server racks & doors!)
-  drawWallStampPlaque(
+  // 2. Clean wall plaques (zero overlap with racks/doors!)
+  drawWallPlaque(
     ctx,
     3.5 * TILE_SIZE,
     18,
     'SALA DE SERVIDORES',
-    params.incidentActive ? PAPER_COLORS.rose : PAPER_COLORS.slate,
+    params.incidentActive ? CP.danger : CP.steel,
   );
-  drawWallStampPlaque(
+  drawWallPlaque(
     ctx,
     20 * TILE_SIZE,
     18,
     params.currentSprint >= 2 ? 'QA & FINANCEIRO' : 'QA · CAP. 2',
-    params.currentSprint >= 2 ? PAPER_COLORS.ochre : '#8b8378',
+    params.currentSprint >= 2 ? CP.glaze : '#8d7881',
   );
 
-  // Floor ink stamps (non-overlapping open tiles)
+  // Small crisp floor zone plates
   ctx.save();
-  ctx.font = '700 8.5px Georgia, serif';
+  ctx.font = 'bold 8px monospace';
   ctx.textAlign = 'left';
-  ctx.fillStyle = 'rgba(62, 38, 24, 0.74)';
+  ctx.fillStyle = '#4f293b';
   ctx.fillText(
     params.currentSprint === 4
       ? 'WAR ROOM · BLACK FRIDAY'
       : params.currentSprint === 3
         ? 'LAB ENGENHARIA'
         : 'CHECKOUT',
-    1.25 * TILE_SIZE,
-    9.45 * TILE_SIZE,
+    1.2 * TILE_SIZE,
+    9.42 * TILE_SIZE,
   );
-  ctx.fillText('COPA', 19.35 * TILE_SIZE, 10.45 * TILE_SIZE);
+  ctx.fillText('COPA', 19.3 * TILE_SIZE, 10.42 * TILE_SIZE);
   ctx.restore();
 
-  // 3. Hand-inked dashed click target mark on the floor (paper-ui.md section 2)
+  // 3. Click destination reticle on floor
   if (params.clickMark) {
-    const cm = params.clickMark;
-    const fadeIn = Math.min(1, (params.timeMs - cm.startedAt) / 100);
-    const fadeOut =
-      cm.fadeOutAt !== null ? Math.max(0, 1 - (params.timeMs - cm.fadeOutAt) / 900) : 1;
-    const alpha = fadeIn * fadeOut;
-    if (alpha > 0.02) {
-      drawInkedClickRing(
-        ctx,
-        cm.x * TILE_SIZE + 16,
-        cm.y * TILE_SIZE + 18,
-        12,
-        alpha,
-        cm.seed,
-      );
-    }
+    drawClickReticle(ctx, params.clickMark, params.timeMs);
   }
 
-  // 4. Depth-sorted props + NPCs + Player
-  type RenderItem = { y: number; draw: () => void };
-  const items: RenderItem[] = [];
+  // 4. Depth-sorted props + autonomous NPCs + Player
+  type RenderEntry = { y: number; draw: () => void };
+  const entries: RenderEntry[] = [];
 
   for (let ty = 0; ty < MAP_ROWS; ty += 1) {
     for (let tx = 0; tx < MAP_COLS; tx += 1) {
       const kind = OFFICE_GRID[ty][tx];
       if (!kind.startsWith('floor_') && kind !== 'wall') {
-        items.push({
+        entries.push({
           y: ty + 0.05,
-          draw: () => drawPaperProp(ctx, kind, tx, ty, params, shadowHex, glowPools),
+          draw: () => drawProp(ctx, kind, tx, ty, params, lampQueue),
         });
       }
     }
   }
 
-  for (const npc of OFFICE_NPCS) {
-    const npcRise = getRiseForRow(npc.y, params.riseElapsedSec);
-    const isThisNpcAbovePlayer =
-      Math.abs(npc.x - params.player.x) < 1.1 &&
-      params.player.y > npc.y &&
-      params.player.y - npc.y < 1.3;
-    items.push({
-      y: npc.y + 0.35,
+  const liveActors: NpcActorState[] =
+    params.npcs ??
+    OFFICE_NPCS.map((n) => ({
+      id: n.id,
+      x: n.x,
+      y: n.y,
+      facing: n.facing,
+      state: 'working',
+      intentCue: null,
+      emote: null,
+      emoteUntilSec: 0,
+      targetSpotId: null,
+      targetPos: null,
+      path: [],
+      stateTimerSec: 0,
+      blockedTimerSec: 0,
+      moving: false,
+    }));
+
+  for (const actor of liveActors) {
+    const npcMeta = OFFICE_NPCS.find((n) => n.id === actor.id)!;
+    const isNpcAbovePlayer =
+      Math.abs(actor.x - params.player.x) < 1.1 &&
+      params.player.y > actor.y &&
+      params.player.y - actor.y < 1.3;
+    const hasQuestOnNpc = params.objectiveTargetId === actor.id;
+
+    let bubble: { symbol: string; urgent: boolean } | null = null;
+    if (!hasQuestOnNpc) {
+      if (actor.state === 'alert_rush' || (actor.intentCue && actor.state === 'intent')) {
+        bubble = actor.intentCue
+          ? {
+              symbol: cueIconSymbol(actor.intentCue.icon),
+              urgent: actor.intentCue.icon === 'alert',
+            }
+          : null;
+      } else if (actor.emote) {
+        bubble = {
+          symbol: actor.emote,
+          urgent: actor.emote === '!!' || actor.emote === '!',
+        };
+      }
+    }
+
+    entries.push({
+      y: actor.y + 0.35,
       draw: () =>
-        drawPaperPuppet(
+        drawCozyCharacter(
           ctx,
-          npc.x,
-          npc.y,
-          NPC_PALETTES[npc.id],
-          false,
+          actor.x,
+          actor.y,
+          actor.facing,
+          NPC_PALETTES[actor.id],
+          actor.moving,
           params.timeMs,
-          shadowHex,
-          npcRise,
-          { text: npc.name, offsetY: isThisNpcAbovePlayer ? -52 : 2 },
-          params.nearby?.kind === 'npc' && params.nearby.id === npc.id,
+          reduced,
+          { text: npcMeta.name, offsetY: isNpcAbovePlayer ? -48 : 2 },
+          params.nearby?.kind === 'npc' && params.nearby.id === actor.id,
+          bubble,
         ),
     });
   }
 
-  const playerRise = getRiseForRow(params.player.y, params.riseElapsedSec);
   const pColors = AVATAR_PALETTES[params.player.avatarId];
-  items.push({
+  entries.push({
     y: params.player.y + 0.35,
     draw: () =>
-      drawPaperPuppet(
+      drawCozyCharacter(
         ctx,
         params.player.x,
         params.player.y,
+        params.player.facing,
         pColors,
         params.player.moving,
         params.timeMs,
-        shadowHex,
-        playerRise,
+        reduced,
         { text: 'Você', offsetY: 2, isPlayer: true },
         false,
+        null,
       ),
   });
 
-  items.sort((a, b) => a.y - b.y);
-  for (const item of items) {
+  entries.sort((a, b) => a.y - b.y);
+  for (const item of entries) {
     item.draw();
   }
 
-  // 5. Ambient floating sunlit dust motes (paper life!)
-  ctx.save();
-  for (let i = 0; i < 14; i += 1) {
-    const seed = i * 97.3;
-    const mx = ((seed * 13 + params.timeMs * 0.008 * (0.6 + (i % 3) * 0.2)) % (width - 40)) + 20;
-    const my = ((seed * 7 + Math.sin(params.timeMs / 1800 + i) * 18) % (height - 40)) + 20;
-    ctx.fillStyle =
-      params.themeMode === 'night'
-        ? 'rgba(255, 212, 130, 0.28)'
-        : 'rgba(251, 246, 234, 0.42)';
-    ctx.beginPath();
-    ctx.arc(mx, my, 1.1 + (i % 2) * 0.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-
-  // 6. Chapter dusk/night re-lighting + warm glowing monitor/lamp pools!
-  if (params.themeMode === 'dusk') {
-    ctx.save();
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.fillStyle = 'rgba(218, 186, 206, 0.34)';
-    ctx.fillRect(0, 0, width, height);
-    ctx.restore();
-  } else if (params.themeMode === 'night') {
-    ctx.save();
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.fillStyle = 'rgba(66, 82, 132, 0.72)';
-    ctx.fillRect(0, 0, width, height);
-    ctx.restore();
+  // 5. Squad Trust warm ambient fairy lights over Sprint Hub rug
+  if ((params.worldSignals?.squadTrust ?? 60) >= 70) {
+    drawFestoonLights(ctx, params.timeMs, reduced);
   }
 
-  if (glowPools.length > 0) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (const pool of glowPools) {
-      const g = ctx.createRadialGradient(pool.x, pool.y, 2, pool.x, pool.y, pool.r);
-      g.addColorStop(0, hexToRgba(pool.color, pool.alpha));
-      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(pool.x, pool.y, pool.r, 0, Math.PI * 2);
-      ctx.fill();
+  // 6. Floating cozy dust motes (pixel 2x2 squares)
+  if (!reduced) {
+    for (let i = 0; i < 16; i += 1) {
+      const mx = Math.floor(
+        ((i * 53 + params.timeMs * 0.008 * (0.6 + (i % 3) * 0.2)) % (width - 64)) + 32,
+      );
+      const my = Math.floor(
+        ((i * 41 + Math.sin(params.timeMs / 1600 + i) * 14) % (height - 64)) + 32,
+      );
+      pxRect(
+        ctx,
+        mx,
+        my,
+        i % 4 === 0 ? 3 : 2,
+        2,
+        params.themeMode === 'night'
+          ? 'rgba(246, 197, 128, 0.42)'
+          : 'rgba(255, 240, 191, 0.35)',
+      );
     }
+  }
+
+  // 7. Dusk / Night berry lighting tint + stepped copper light pools (NO blur!)
+  if (params.themeMode === 'dusk') {
+    pxRect(ctx, 0, 0, width, height, 'rgba(92, 46, 78, 0.22)');
+  } else if (params.themeMode === 'night') {
+    pxRect(ctx, 0, 0, width, height, 'rgba(36, 20, 48, 0.54)');
+  }
+
+  for (const l of lampQueue) {
+    drawSteppedLampLight(ctx, l.x, l.y, l.r, l.color, l.alpha);
+  }
+
+  // 8. Safe bounded P0 alert edge border (<= 2 Hz, never full-screen flash)
+  if (params.incidentActive) {
+    const pulse = reduced ? 0.5 : (Math.sin(params.timeMs / 420) + 1) / 2;
+    const borderAlpha = 0.22 + pulse * 0.22;
+    ctx.save();
+    ctx.strokeStyle = `rgba(184, 59, 77, ${borderAlpha})`;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, width - 8, height - 8);
     ctx.restore();
   }
 
-  // 7. P0 Emergency pulsing crimson lantern rim (Server Room + borders)
-  if (params.incidentActive) {
-    const pulse = (Math.sin(params.timeMs / 290) + 1) / 2;
-    const g = ctx.createRadialGradient(
-      3.5 * TILE_SIZE,
-      3.5 * TILE_SIZE,
-      14,
-      3.5 * TILE_SIZE,
-      3.5 * TILE_SIZE,
-      180,
-    );
-    g.addColorStop(0, `rgba(210, 62, 76, ${0.14 + pulse * 0.14})`);
-    g.addColorStop(1, 'rgba(210, 62, 76, 0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, width, height);
+  // 9. Deploy pixel confetti burst
+  if (!reduced && params.worldSignals) {
+    drawDeployConfetti(ctx, params.worldSignals, params.timeMs);
   }
 
-  // 8. Macro tilt-shift focus softening bands & subtle warm paper vignette
-  drawTiltShiftBands(ctx, width, height, shadowHex);
-  drawPaperVignette(ctx, width, height, params.themeMode);
-
-  // 9. Objective marker floating over active NPC or Station (drawn sharp above lighting!)
+  // 10. Floating objective marker (! / !! / ▼) drawn sharp on top
   if (params.objectiveTargetId) {
-    const npc = OFFICE_NPCS.find((n) => n.id === params.objectiveTargetId);
+    const npcActor = liveActors.find((a) => a.id === params.objectiveTargetId);
     const station = OFFICE_STATIONS.find((s) => s.id === params.objectiveTargetId);
-    if (npc) {
+    if (npcActor) {
       drawQuestMarker(
         ctx,
-        npc.x,
-        npc.y,
+        npcActor.x,
+        npcActor.y,
         params.objectiveUrgent ? '!!' : '!',
         params.objectiveUrgent,
         params.timeMs,
+        reduced,
       );
     } else if (station) {
       drawQuestMarker(
@@ -1186,24 +1441,29 @@ export function drawOfficeScene(
         params.objectiveUrgent ? '!!' : '▼',
         params.objectiveUrgent,
         params.timeMs,
+        reduced,
       );
     }
   }
 
-  // 10. Proximity [E] die-cut paper prompt bubble
+  // 11. Crisp Cozy Pixel proximity [E] prompt
   if (params.nearby) {
     const label = `[E] ${params.nearby.label}`;
     ctx.save();
-    ctx.font = '700 11px Georgia, serif';
-    const w = ctx.measureText(label).width + 18;
-    const bx = Math.max(8, Math.min(width - w - 8, params.nearby.x * TILE_SIZE + 16 - w / 2));
-    const by = Math.max(8, params.nearby.y * TILE_SIZE - 34);
-    drawContactPool(ctx, bx + w / 2, by + 23, w * 0.45, 4, shadowHex, 0.3);
-    drawPaperRect(ctx, bx, by, w, 22, PAPER_COLORS.card, 4, 1.4, true);
-    ctx.fillStyle = PAPER_COLORS.ink;
+    ctx.font = 'bold 10.5px monospace';
+    const w = Math.ceil(ctx.measureText(label).width) + 18;
+    const bx = Math.max(
+      8,
+      Math.min(width - w - 8, Math.round(params.nearby.x * TILE_SIZE + 16 - w / 2)),
+    );
+    const by = Math.max(8, Math.round(params.nearby.y * TILE_SIZE - 34));
+    // Hard pixel drop shadow
+    pxRect(ctx, bx + 3, by + 3, w, 21, CP.night);
+    pxBox(ctx, bx, by, w, 21, CP.surface, CP.outline, CP.cream);
+    ctx.fillStyle = CP.ink;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, bx + w / 2, by + 11.5);
+    ctx.fillText(label, bx + Math.floor(w / 2), by + 11);
     ctx.restore();
   }
 }
@@ -1215,7 +1475,7 @@ export interface PixelPortraitProps {
   size?: number;
 }
 
-/** Multi-layer die-cut papercraft SVG character portrait (replaces blocky 16x16 pixels). */
+/** Crisp 24x24 Cozy Pixel SVG character portrait (shape-rendering: crispEdges). */
 export function PixelPortrait({
   speaker,
   mood = 'neutral',
@@ -1227,19 +1487,33 @@ export function PixelPortrait({
       <svg
         width={size}
         height={size}
-        viewBox="0 0 64 64"
-        className="shrink-0 rounded-md"
+        viewBox="0 0 24 24"
+        shapeRendering="crispEdges"
+        className="shrink-0"
         style={{
-          filter: 'drop-shadow(1px 2px 2px rgba(62,38,24,0.35))',
+          imageRendering: 'pixelated',
+          boxShadow: '2px 2px 0 #38243a',
         }}
         aria-hidden="true"
       >
-        <rect x="3" y="3" width="58" height="58" rx="8" fill="#efe0c2" stroke="#3e2618" strokeWidth="2.5" />
-        <path d="M8 9h44" stroke="#fbf6ea" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
-        <rect x="13" y="16" width="38" height="28" rx="4" fill="#2c3749" stroke="#3e2618" strokeWidth="2.2" />
-        <rect x="17" y="20" width="30" height="20" rx="2" fill="#18202d" />
-        <path d="M22 26l6 4.5-6 4.5M32 35h10" fill="none" stroke="#ffc45a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        <rect x="24" y="47" width="16" height="4" rx="2" fill="#a94e34" stroke="#3e2618" strokeWidth="1.4" />
+        <rect x="0" y="0" width="24" height="24" fill="#38243a" />
+        <rect x="1" y="1" width="22" height="22" fill="#4c2b44" />
+        <rect x="1" y="1" width="22" height="1" fill="#8b4860" />
+        {/* Terminal monitor */}
+        <rect x="4" y="5" width="16" height="12" fill="#38243a" />
+        <rect x="5" y="6" width="14" height="10" fill="#211524" />
+        <rect x="5" y="6" width="14" height="1" fill="#6b3e5c" />
+        {/* Copper prompt >_ */}
+        <rect x="7" y="8" width="1" height="1" fill="#f6c580" />
+        <rect x="8" y="9" width="1" height="1" fill="#f6c580" />
+        <rect x="9" y="10" width="1" height="1" fill="#f6c580" />
+        <rect x="8" y="11" width="1" height="1" fill="#f6c580" />
+        <rect x="7" y="12" width="1" height="1" fill="#f6c580" />
+        <rect x="11" y="13" width="5" height="1" fill="#fff0bf" />
+        {/* Stand */}
+        <rect x="10" y="17" width="4" height="2" fill="#38243a" />
+        <rect x="7" y="19" width="10" height="2" fill="#ae4f43" />
+        <rect x="7" y="19" width="10" height="1" fill="#dc9d6d" />
       </svg>
     );
   }
@@ -1250,127 +1524,122 @@ export function PixelPortrait({
       : NPC_PALETTES[speaker];
   const bg =
     mood === 'alert'
-      ? '#ebd0c9'
+      ? '#6e283b'
       : mood === 'happy'
-        ? '#d8e3d2'
+        ? '#35614e'
         : mood === 'thinking'
-          ? '#d6dce6'
-          : '#e6d8be';
-
-  const eyeY = mood === 'thinking' ? 29.5 : 30.5;
-  const hairDark = shadePaper(palette.hair, 0.25);
-  const shirtLit = tintPaper(palette.shirt, 0.35);
+          ? '#4c3861'
+          : '#694555';
+  const bgTop =
+    mood === 'alert'
+      ? '#9b3546'
+      : mood === 'happy'
+        ? '#5b8a70'
+        : mood === 'thinking'
+          ? '#765b8c'
+          : '#8c6173';
 
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 64 64"
-      className="shrink-0 rounded-md"
+      viewBox="0 0 24 24"
+      shapeRendering="crispEdges"
+      className="shrink-0"
       style={{
-        filter: 'drop-shadow(1px 2px 2px rgba(62,38,24,0.34))',
+        imageRendering: 'pixelated',
+        boxShadow: '2px 2px 0 #38243a',
       }}
       aria-hidden="true"
     >
-      {/* Cardstock base backing */}
-      <rect x="2.5" y="2.5" width="59" height="59" rx="8" fill={bg} stroke="#3e2618" strokeWidth="2.4" />
-      {/* Upper-left lit paper edge */}
-      <path d="M8 9.5C8 6.5 10.5 5 13 5h36" fill="none" stroke="#fbf6ea" strokeWidth="2" strokeLinecap="round" opacity="0.72" />
+      {/* Crisp pixel outer frame & mood backdrop */}
+      <rect x="0" y="0" width="24" height="24" fill="#38243a" />
+      <rect x="1" y="1" width="22" height="22" fill={bg} />
+      <rect x="1" y="1" width="22" height="5" fill={bgTop} />
+      <rect x="1" y="1" width="22" height="1" fill="#fff0bf" opacity="0.35" />
 
-      {/* Subtle warm contact drop under puppet bust */}
-      <ellipse cx="34" cy="56" rx="20" ry="6" fill="#6b4528" opacity="0.18" />
-
-      {/* Shoulders & shirt card */}
-      <path
-        d="M12 60C12 47 20 43 32 43C44 43 52 47 52 60Z"
-        fill={palette.shirt}
-        stroke="#3e2618"
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-      />
-      <path d="M16 56C16.5 48.5 22 45.5 29 45" fill="none" stroke={shirtLit} strokeWidth="1.8" strokeLinecap="round" opacity="0.65" />
-      {/* Collar V-fold */}
-      <path d="M24 44L32 52L40 44" fill="#f4ead6" stroke="#3e2618" strokeWidth="1.8" strokeLinejoin="round" />
+      {/* Shoulders & shirt */}
+      <rect x="4" y="17" width="16" height="6" fill="#38243a" />
+      <rect x="5" y="18" width="14" height="5" fill={palette.shirt} />
+      <rect x="5" y="18" width="14" height="1" fill={palette.accent} />
+      <rect x="5" y="21" width="14" height="2" fill={palette.shirtShade} />
+      {/* Collar V */}
+      <rect x="9" y="18" width="6" height="2" fill="#fff0bf" />
+      <rect x="11" y="19" width="2" height="2" fill={palette.skin} />
 
       {/* Neck */}
-      <rect x="28" y="38" width="8" height="8" rx="3" fill={shadePaper(palette.skin, 0.08)} stroke="#3e2618" strokeWidth="1.8" />
+      <rect x="10" y="15" width="4" height="3" fill={palette.skin} />
 
-      {/* Hair back volume */}
-      <ellipse cx="32" cy="26" rx="17" ry="15" fill={hairDark} stroke="#3e2618" strokeWidth="2.1" />
+      {/* Hair back + ears */}
+      <rect x="5" y="4" width="14" height="11" fill="#38243a" />
+      <rect x="5" y="10" width="2" height="3" fill={palette.skin} />
+      <rect x="17" y="10" width="2" height="3" fill={palette.skin} />
 
-      {/* Ears */}
-      <circle cx="16.5" cy="30" r="3.6" fill={palette.skin} stroke="#3e2618" strokeWidth="1.8" />
-      <circle cx="47.5" cy="30" r="3.6" fill={palette.skin} stroke="#3e2618" strokeWidth="1.8" />
-
-      {/* Head cardstock cutout */}
-      <rect x="17" y="17" width="30" height="25" rx="12" fill={palette.skin} stroke="#3e2618" strokeWidth="2.2" />
-
-      {/* Hair bangs & lit rim */}
-      <path
-        d="M15.5 24C16 14 23 10.5 32 10.5C41 10.5 48 14 48.5 24C44 19 37 21 32 19C26 22 19 19 15.5 24Z"
-        fill={palette.hair}
-        stroke="#3e2618"
-        strokeWidth="2.1"
-        strokeLinejoin="round"
-      />
-      <path d="M21 15C24.5 12.8 29 12.2 34 12.5" fill="none" stroke="#fbf6ea" strokeWidth="1.5" strokeLinecap="round" opacity="0.52" />
-
-      {/* Rosy paper cheeks */}
-      <ellipse cx="23.5" cy="34.5" rx="3.2" ry="1.9" fill="#d87f6b" opacity="0.45" />
-      <ellipse cx="40.5" cy="34.5" rx="3.2" ry="1.9" fill="#d87f6b" opacity="0.45" />
+      {/* Face */}
+      <rect x="6" y="7" width="12" height="9" fill={palette.skin} />
+      {/* Hair crown + copper rim highlight */}
+      <rect x="5" y="4" width="14" height="4" fill={palette.hair} />
+      <rect x="6" y="4" width="10" height="1" fill="#a87c8f" opacity="0.55" />
+      <rect x="5" y="7" width="2" height="4" fill={palette.hair} />
+      <rect x="17" y="7" width="2" height="4" fill={palette.hair} />
+      <rect x="7" y="8" width="2" height="1" fill={palette.hair} />
+      <rect x="14" y="8" width="2" height="1" fill={palette.hair} />
 
       {/* Eyebrows by mood */}
       {mood === 'alert' ? (
         <>
-          <path d="M22 25.5L28 27.5" stroke="#3e2618" strokeWidth="2" strokeLinecap="round" />
-          <path d="M42 25.5L36 27.5" stroke="#3e2618" strokeWidth="2" strokeLinecap="round" />
+          <rect x="8" y="9" width="3" height="1" fill="#38243a" />
+          <rect x="13" y="9" width="3" height="1" fill="#38243a" />
         </>
       ) : mood === 'thinking' ? (
         <>
-          <path d="M22 26.5H28" stroke="#3e2618" strokeWidth="1.9" strokeLinecap="round" />
-          <path d="M36 25.5Q39 23.5 42 25.5" fill="none" stroke="#3e2618" strokeWidth="1.9" strokeLinecap="round" />
+          <rect x="8" y="9" width="3" height="1" fill="#38243a" />
+          <rect x="13" y="8" width="3" height="1" fill="#38243a" />
         </>
-      ) : (
-        <>
-          <path d="M22.5 26Q25.5 24.5 28 26" fill="none" stroke="#3e2618" strokeWidth="1.7" strokeLinecap="round" />
-          <path d="M36 26Q38.5 24.5 41.5 26" fill="none" stroke="#3e2618" strokeWidth="1.7" strokeLinecap="round" />
-        </>
-      )}
+      ) : null}
 
       {/* Eyes */}
-      <circle cx="25.5" cy={eyeY} r="2.2" fill="#3e2618" />
-      <circle cx="38.5" cy={eyeY} r="2.2" fill="#3e2618" />
-      <circle cx="24.8" cy={eyeY - 0.8} r="0.7" fill="#fbf6ea" />
-      <circle cx="37.8" cy={eyeY - 0.8} r="0.7" fill="#fbf6ea" />
+      <rect x="8" y="10" width="2" height="2" fill="#38243a" />
+      <rect x="14" y="10" width="2" height="2" fill="#38243a" />
+      <rect x="8" y="10" width="1" height="1" fill="#fff8db" />
+      <rect x="14" y="10" width="1" height="1" fill="#fff8db" />
+
+      {/* Rosy pixel cheeks */}
+      <rect x="7" y="12" width="2" height="1" fill="#d98073" />
+      <rect x="15" y="12" width="2" height="1" fill="#d98073" />
 
       {/* Glasses (Helena) */}
       {'glasses' in palette && palette.glasses && (
-        <g stroke="#3e2618" strokeWidth="1.7" fill="rgba(251,246,234,0.22)">
-          <rect x="20.5" y="27.2" width="10" height="7" rx="2.5" />
-          <rect x="33.5" y="27.2" width="10" height="7" rx="2.5" />
-          <line x1="30.5" y1="30.5" x2="33.5" y2="30.5" />
-        </g>
+        <>
+          <rect x="7" y="9" width="4" height="1" fill="#fff3cc" />
+          <rect x="13" y="9" width="4" height="1" fill="#fff3cc" />
+          <rect x="7" y="12" width="4" height="1" fill="#fff3cc" />
+          <rect x="13" y="12" width="4" height="1" fill="#fff3cc" />
+          <rect x="11" y="10" width="2" height="1" fill="#fff3cc" />
+        </>
       )}
 
       {/* Headset (Camila / Diego) */}
       {'headset' in palette && palette.headset && (
-        <g>
-          <path d="M16.5 27C16.5 16 23 11.5 32 11.5C41 11.5 47.5 16 47.5 27" fill="none" stroke="#3e2618" strokeWidth="2.2" />
-          <rect x="13" y="25.5" width="5.5" height="9" rx="2.5" fill="#f4ead6" stroke="#3e2618" strokeWidth="1.8" />
-          <rect x="45.5" y="25.5" width="5.5" height="9" rx="2.5" fill="#f4ead6" stroke="#3e2618" strokeWidth="1.8" />
-          <path d="M16.5 33.5Q21 38 28 37.5" fill="none" stroke="#3e2618" strokeWidth="1.8" strokeLinecap="round" />
-        </g>
+        <>
+          <rect x="4" y="8" width="2" height="5" fill="#fff0bf" />
+          <rect x="18" y="8" width="2" height="5" fill="#fff0bf" />
+          <rect x="5" y="13" width="4" height="1" fill="#fff0bf" />
+        </>
       )}
 
       {/* Mouth by mood */}
       {mood === 'happy' ? (
-        <path d="M27.5 35.5Q32 40.2 36.5 35.5" fill="#b85a4a" stroke="#3e2618" strokeWidth="1.8" strokeLinecap="round" />
+        <>
+          <rect x="10" y="13" width="4" height="1" fill="#38243a" />
+          <rect x="10" y="14" width="4" height="1" fill="#ae4f43" />
+        </>
       ) : mood === 'alert' ? (
-        <ellipse cx="32" cy="36.8" rx="3.2" ry="2.7" fill="#9e433c" stroke="#3e2618" strokeWidth="1.7" />
+        <rect x="11" y="13" width="2" height="2" fill="#9b3546" />
       ) : mood === 'thinking' ? (
-        <path d="M29 36.6Q32.5 35.4 35.5 36.8" fill="none" stroke="#3e2618" strokeWidth="1.8" strokeLinecap="round" />
+        <rect x="11" y="14" width="3" height="1" fill="#38243a" />
       ) : (
-        <path d="M28.5 36.2Q32 38.6 35.5 36.2" fill="none" stroke="#3e2618" strokeWidth="1.8" strokeLinecap="round" />
+        <rect x="10" y="14" width="4" height="1" fill="#38243a" />
       )}
     </svg>
   );

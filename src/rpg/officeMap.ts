@@ -198,9 +198,17 @@ export function isWalkableTile(tx: number, ty: number, ignoreNpc = false): boole
   return true;
 }
 
-export function getTargetPosition(targetId: PersonaId | StationId): TilePoint | null {
+export type LiveNpcPositions = Partial<Record<PersonaId, TilePoint>>;
+
+export function getTargetPosition(
+  targetId: PersonaId | StationId,
+  liveNpcs?: LiveNpcPositions,
+): TilePoint | null {
   const npc = OFFICE_NPCS.find((n) => n.id === targetId);
-  if (npc) return { x: npc.x, y: npc.y };
+  if (npc) {
+    const live = liveNpcs?.[npc.id];
+    return live ? { x: live.x, y: live.y } : { x: npc.x, y: npc.y };
+  }
   const station = OFFICE_STATIONS.find((s) => s.id === targetId);
   if (station) return { x: station.x, y: station.y };
   return null;
@@ -209,20 +217,35 @@ export function getTargetPosition(targetId: PersonaId | StationId): TilePoint | 
 export function getTargetInteractPoint(
   targetId: PersonaId | StationId,
   from: TilePoint = PLAYER_SPAWN,
+  liveNpcs?: LiveNpcPositions,
 ): TilePoint {
-  const target = getTargetPosition(targetId);
+  const target = getTargetPosition(targetId, liveNpcs);
   if (!target) return from;
+  const rx = Math.round(target.x);
+  const ry = Math.round(target.y);
   const dirs = [
     { x: 0, y: 1 },
     { x: -1, y: 0 },
     { x: 1, y: 0 },
     { x: 0, y: -1 },
   ];
-  const candidates = dirs
-    .map((d) => ({ x: target.x + d.x, y: target.y + d.y }))
-    .filter((p) => isWalkableTile(p.x, p.y));
+  const liveTiles = liveNpcs
+    ? Object.values(liveNpcs)
+        .filter((p): p is TilePoint => Boolean(p))
+        .map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }))
+    : null;
 
-  if (candidates.length === 0) return target;
+  const candidates = dirs
+    .map((d) => ({ x: rx + d.x, y: ry + d.y }))
+    .filter((p) => {
+      if (!isWalkableTile(p.x, p.y, Boolean(liveNpcs))) return false;
+      if (liveTiles && liveTiles.some((lt) => lt.x === p.x && lt.y === p.y)) {
+        return false;
+      }
+      return true;
+    });
+
+  if (candidates.length === 0) return { x: rx, y: ry };
   candidates.sort(
     (a, b) =>
       Math.abs(a.x - from.x) +
@@ -232,7 +255,11 @@ export function getTargetInteractPoint(
   return candidates[0];
 }
 
-export function findTilePath(start: TilePoint, goal: TilePoint): TilePoint[] {
+export function findTilePath(
+  start: TilePoint,
+  goal: TilePoint,
+  ignoreNpc = false,
+): TilePoint[] {
   const sx = Math.round(start.x);
   const sy = Math.round(start.y);
   let gx = Math.round(goal.x);
@@ -240,7 +267,7 @@ export function findTilePath(start: TilePoint, goal: TilePoint): TilePoint[] {
 
   if (gx < 0 || gy < 0 || gx >= MAP_COLS || gy >= MAP_ROWS) return [];
 
-  if (!isWalkableTile(gx, gy)) {
+  if (!isWalkableTile(gx, gy, ignoreNpc)) {
     const dirs = [
       { x: 0, y: 1 },
       { x: 0, y: -1 },
@@ -249,7 +276,7 @@ export function findTilePath(start: TilePoint, goal: TilePoint): TilePoint[] {
     ];
     const neighbors = dirs
       .map((d) => ({ x: gx + d.x, y: gy + d.y }))
-      .filter((p) => isWalkableTile(p.x, p.y));
+      .filter((p) => isWalkableTile(p.x, p.y, ignoreNpc));
     if (neighbors.length === 0) return [];
     neighbors.sort(
       (a, b) =>
@@ -287,7 +314,7 @@ export function findTilePath(start: TilePoint, goal: TilePoint): TilePoint[] {
       const nx = cur.x + d.x;
       const ny = cur.y + d.y;
       const key = `${nx},${ny}`;
-      if (visited.has(key) || !isWalkableTile(nx, ny)) continue;
+      if (visited.has(key) || !isWalkableTile(nx, ny, ignoreNpc)) continue;
       visited.add(key);
       parent.set(key, cur);
       queue.push({ x: nx, y: ny });
@@ -301,18 +328,23 @@ export type NearbyInteractable =
   | { kind: 'npc'; id: PersonaId; label: string; x: number; y: number }
   | { kind: 'station'; id: StationId; label: string; x: number; y: number };
 
-export function findNearbyInteractable(px: number, py: number): NearbyInteractable | null {
+export function findNearbyInteractable(
+  px: number,
+  py: number,
+  liveNpcs?: LiveNpcPositions,
+): NearbyInteractable | null {
   const candidates: Array<NearbyInteractable & { dist: number }> = [];
 
   for (const npc of OFFICE_NPCS) {
-    const dist = Math.hypot(npc.x - px, npc.y - py);
+    const pos = liveNpcs?.[npc.id] ?? npc;
+    const dist = Math.hypot(pos.x - px, pos.y - py);
     if (dist <= 1.65) {
       candidates.push({
         kind: 'npc',
         id: npc.id,
         label: `Falar com ${npc.name}`,
-        x: npc.x,
-        y: npc.y,
+        x: pos.x,
+        y: pos.y,
         dist,
       });
     }
@@ -338,17 +370,42 @@ export function findNearbyInteractable(px: number, py: number): NearbyInteractab
   return best;
 }
 
-export function findInteractableAtTile(tx: number, ty: number): NearbyInteractable | null {
-  const npc = OFFICE_NPCS.find((n) => n.x === tx && n.y === ty);
-  if (npc) {
-    return {
-      kind: 'npc',
-      id: npc.id,
-      label: `Falar com ${npc.name}`,
-      x: npc.x,
-      y: npc.y,
-    };
+export function findInteractableAtTile(
+  tx: number,
+  ty: number,
+  liveNpcs?: LiveNpcPositions,
+): NearbyInteractable | null {
+  if (liveNpcs) {
+    let bestNpc: { npc: (typeof OFFICE_NPCS)[number]; pos: TilePoint; dist: number } | null = null;
+    for (const npc of OFFICE_NPCS) {
+      const pos = liveNpcs[npc.id] ?? npc;
+      const dist = Math.hypot(pos.x - tx, pos.y - ty);
+      if (dist <= 0.85 && (!bestNpc || dist < bestNpc.dist)) {
+        bestNpc = { npc, pos, dist };
+      }
+    }
+    if (bestNpc) {
+      return {
+        kind: 'npc',
+        id: bestNpc.npc.id,
+        label: `Falar com ${bestNpc.npc.name}`,
+        x: bestNpc.pos.x,
+        y: bestNpc.pos.y,
+      };
+    }
+  } else {
+    const npc = OFFICE_NPCS.find((n) => n.x === tx && n.y === ty);
+    if (npc) {
+      return {
+        kind: 'npc',
+        id: npc.id,
+        label: `Falar com ${npc.name}`,
+        x: npc.x,
+        y: npc.y,
+      };
+    }
   }
+
   const station = OFFICE_STATIONS.find((s) => s.x === tx && s.y === ty);
   if (station) {
     return {

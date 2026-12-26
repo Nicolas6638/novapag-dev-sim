@@ -4,6 +4,7 @@ import type { AvatarId, StationId } from '../../types/rpg';
 import {
   MAP_COLS,
   MAP_ROWS,
+  OFFICE_NPCS,
   PLAYER_SPAWN,
   TILE_SIZE,
   findInteractableAtTile,
@@ -14,7 +15,16 @@ import {
   type NearbyInteractable,
   type TilePoint,
 } from '../../rpg/officeMap';
-import { drawOfficeScene, type ClickMarkState } from '../../rpg/pixelSprites';
+import {
+  createNpcSimulation,
+  getLiveNpcPositions,
+  stepNpcSimulation,
+} from '../../rpg/npcSimulation';
+import {
+  drawOfficeScene,
+  type ClickMarkState,
+  type OfficeWorldSignals,
+} from '../../rpg/pixelSprites';
 import { playSfx } from '../../rpg/soundEngine';
 
 export interface FastTravelRequest {
@@ -32,6 +42,7 @@ export interface OfficeCanvasProps {
   disabled: boolean;
   objectiveTargetId: PersonaId | StationId | null;
   objectiveUrgent: boolean;
+  worldSignals: OfficeWorldSignals;
   fastTravelRequest: FastTravelRequest | null;
   floatingToast: string | null;
   onInteract: (target: NearbyInteractable) => void;
@@ -64,6 +75,7 @@ export function OfficeCanvas({
   disabled,
   objectiveTargetId,
   objectiveUrgent,
+  worldSignals,
   fastTravelRequest,
   floatingToast,
   onInteract,
@@ -76,9 +88,8 @@ export function OfficeCanvas({
   const pendingInteractRef = useRef<NearbyInteractable | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const stepSoundCooldownRef = useRef(0);
-  const riseStartRef = useRef<number | null>(null);
   const clickMarkRef = useRef<ClickMarkState | null>(null);
-  const clickSeqRef = useRef(1);
+  const npcSimRef = useRef(createNpcSimulation(2026));
   const [nearbyLabel, setNearbyLabel] = useState<string | null>(null);
 
   const propsRef = useRef({
@@ -90,6 +101,7 @@ export function OfficeCanvas({
     disabled,
     objectiveTargetId,
     objectiveUrgent,
+    worldSignals,
     onInteract,
     onOpenTablet,
   });
@@ -102,23 +114,20 @@ export function OfficeCanvas({
     disabled,
     objectiveTargetId,
     objectiveUrgent,
+    worldSignals,
     onInteract,
     onOpenTablet,
   };
 
-  // Re-trigger gentle pop-up hinge rise when changing chapter/sprint
-  useEffect(() => {
-    if (prefersReducedMotion()) {
-      riseStartRef.current = -10000;
-      return;
-    }
-    riseStartRef.current = performance.now();
-  }, [currentSprint]);
-
-  // Handle fast-travel button clicks ("Ir ⚡")
+  // Handle fast-travel button clicks ("Ir ⚡") using live NPC positions
   useEffect(() => {
     if (!fastTravelRequest) return;
-    const spot = getTargetInteractPoint(fastTravelRequest.targetId, posRef.current);
+    const liveNpcs = getLiveNpcPositions(npcSimRef.current);
+    const spot = getTargetInteractPoint(
+      fastTravelRequest.targetId,
+      posRef.current,
+      liveNpcs,
+    );
     posRef.current = { x: spot.x, y: spot.y };
     pathRef.current = [];
     pendingInteractRef.current = null;
@@ -161,7 +170,9 @@ export function OfficeCanvas({
         return;
       }
 
-      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(key)) {
+      if (
+        ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(key)
+      ) {
         e.preventDefault();
         keysRef.current.add(key);
         pathRef.current = [];
@@ -171,7 +182,12 @@ export function OfficeCanvas({
 
       if (key === 'e' || key === ' ' || key === 'enter') {
         e.preventDefault();
-        const nearby = findNearbyInteractable(posRef.current.x, posRef.current.y);
+        const liveNpcs = getLiveNpcPositions(npcSimRef.current);
+        const nearby = findNearbyInteractable(
+          posRef.current.x,
+          posRef.current.y,
+          liveNpcs,
+        );
         if (nearby) {
           propsRef.current.onInteract(nearby);
         }
@@ -211,10 +227,36 @@ export function OfficeCanvas({
     let lastTime = performance.now();
 
     const frame = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
 
       const p = propsRef.current;
+      const reduced = prefersReducedMotion();
+      const objectiveNpcId =
+        p.objectiveTargetId &&
+        OFFICE_NPCS.some((npc) => npc.id === p.objectiveTargetId)
+          ? (p.objectiveTargetId as PersonaId)
+          : null;
+      const celebrationRemainingSec = Math.max(
+        0,
+        (p.worldSignals.deployCelebrationUntilMs - now) / 1000,
+      );
+
+      // Step autonomous NPC simulation deterministically
+      stepNpcSimulation(npcSimRef.current, dt, {
+        currentSprint: p.currentSprint,
+        incidentActive: p.incidentActive,
+        objectiveNpcId,
+        playerPos: posRef.current,
+        squadTrust: p.worldSignals.squadTrust,
+        paused: p.disabled,
+        deployCelebrationUntilSec:
+          celebrationRemainingSec > 0
+            ? npcSimRef.current.clockSec + celebrationRemainingSec
+            : undefined,
+      });
+
+      const liveNpcs = getLiveNpcPositions(npcSimRef.current);
       let moving = false;
 
       if (!p.disabled) {
@@ -231,15 +273,16 @@ export function OfficeCanvas({
           const len = Math.hypot(dx, dy);
           const nx = posRef.current.x + (dx / len) * speed * dt;
           const ny = posRef.current.y + (dy / len) * speed * dt;
-          if (dx > 0) facingRef.current = 'right';
-          else if (dx < 0) facingRef.current = 'left';
-          else if (dy > 0) facingRef.current = 'down';
-          else facingRef.current = 'up';
+          if (Math.abs(dx) > Math.abs(dy)) {
+            facingRef.current = dx > 0 ? 'right' : 'left';
+          } else {
+            facingRef.current = dy > 0 ? 'down' : 'up';
+          }
 
-          if (isWalkableTile(Math.round(nx), Math.round(posRef.current.y))) {
+          if (isWalkableTile(Math.round(nx), Math.round(posRef.current.y), true)) {
             posRef.current.x = nx;
           }
-          if (isWalkableTile(Math.round(posRef.current.x), Math.round(ny))) {
+          if (isWalkableTile(Math.round(posRef.current.x), Math.round(ny), true)) {
             posRef.current.y = ny;
           }
         } else if (pathRef.current.length > 0) {
@@ -248,6 +291,12 @@ export function OfficeCanvas({
           const tx = target.x - posRef.current.x;
           const ty = target.y - posRef.current.y;
           const dist = Math.hypot(tx, ty);
+          if (Math.abs(tx) > Math.abs(ty)) {
+            facingRef.current = tx >= 0 ? 'right' : 'left';
+          } else if (Math.abs(ty) > 0.01) {
+            facingRef.current = ty >= 0 ? 'down' : 'up';
+          }
+
           if (dist < 0.09) {
             posRef.current.x = target.x;
             posRef.current.y = target.y;
@@ -268,6 +317,22 @@ export function OfficeCanvas({
           }
         }
 
+        // Gentle soft separation so player never overlaps inside a live NPC
+        for (const npcPos of Object.values(liveNpcs)) {
+          const sx = posRef.current.x - npcPos.x;
+          const sy = posRef.current.y - npcPos.y;
+          const dist = Math.hypot(sx, sy);
+          if (dist > 0.01 && dist < 0.72) {
+            const push = (0.72 - dist) * 0.45;
+            const px = posRef.current.x + (sx / dist) * push;
+            const py = posRef.current.y + (sy / dist) * push;
+            if (isWalkableTile(Math.round(px), Math.round(py), true)) {
+              posRef.current.x = px;
+              posRef.current.y = py;
+            }
+          }
+        }
+
         if (moving && now > stepSoundCooldownRef.current) {
           stepSoundCooldownRef.current = now + 260;
           playSfx('step', p.muted);
@@ -276,30 +341,22 @@ export function OfficeCanvas({
 
       const nearby = p.disabled
         ? null
-        : findNearbyInteractable(posRef.current.x, posRef.current.y);
+        : findNearbyInteractable(posRef.current.x, posRef.current.y, liveNpcs);
       setNearbyLabel((prev) => {
         const next = nearby?.label ?? null;
         return prev === next ? prev : next;
       });
 
-      const riseElapsedSec =
-        riseStartRef.current === null
-          ? 0
-          : riseStartRef.current < 0
-            ? 10
-            : (now - riseStartRef.current) / 1000;
-
       if (
         clickMarkRef.current &&
         clickMarkRef.current.fadeOutAt !== null &&
-        now - clickMarkRef.current.fadeOutAt > 950
+        now - clickMarkRef.current.fadeOutAt > 700
       ) {
         clickMarkRef.current = null;
       }
 
       drawOfficeScene(ctx!, {
         timeMs: now,
-        riseElapsedSec,
         currentSprint: p.currentSprint,
         themeMode: p.themeMode,
         incidentActive: p.incidentActive,
@@ -310,6 +367,9 @@ export function OfficeCanvas({
           moving,
           avatarId: p.avatarId,
         },
+        npcs: Object.values(npcSimRef.current.actors),
+        worldSignals: p.worldSignals,
+        reducedMotion: reduced,
         objectiveTargetId: p.objectiveTargetId,
         objectiveUrgent: p.objectiveUrgent,
         nearby,
@@ -332,15 +392,15 @@ export function OfficeCanvas({
 
     const tx = Math.floor(((e.clientX - rect.left) / rect.width) * MAP_COLS);
     const ty = Math.floor(((e.clientY - rect.top) / rect.height) * MAP_ROWS);
+    const liveNpcs = getLiveNpcPositions(npcSimRef.current);
 
-    const clickedInteractable = findInteractableAtTile(tx, ty);
+    const clickedInteractable = findInteractableAtTile(tx, ty, liveNpcs);
     if (clickedInteractable) {
       clickMarkRef.current = {
-        x: clickedInteractable.x,
-        y: clickedInteractable.y,
+        x: Math.round(clickedInteractable.x),
+        y: Math.round(clickedInteractable.y),
         startedAt: performance.now(),
         fadeOutAt: null,
-        seed: clickSeqRef.current++,
       };
       const dist = Math.hypot(
         clickedInteractable.x - posRef.current.x,
@@ -351,10 +411,12 @@ export function OfficeCanvas({
         onInteract(clickedInteractable);
         return;
       }
-      const path = findTilePath(posRef.current, {
-        x: clickedInteractable.x,
-        y: clickedInteractable.y,
-      });
+      const goalSpot = getTargetInteractPoint(
+        clickedInteractable.id,
+        posRef.current,
+        liveNpcs,
+      );
+      const path = findTilePath(posRef.current, goalSpot, true);
       if (path.length > 0) {
         pendingInteractRef.current = clickedInteractable;
         pathRef.current = path;
@@ -365,7 +427,7 @@ export function OfficeCanvas({
     }
 
     pendingInteractRef.current = null;
-    const path = findTilePath(posRef.current, { x: tx, y: ty });
+    const path = findTilePath(posRef.current, { x: tx, y: ty }, true);
     pathRef.current = path;
     if (path.length > 0) {
       const dest = path[path.length - 1];
@@ -374,7 +436,6 @@ export function OfficeCanvas({
         y: dest.y,
         startedAt: performance.now(),
         fadeOutAt: null,
-        seed: clickSeqRef.current++,
       };
     }
   };
@@ -384,18 +445,18 @@ export function OfficeCanvas({
       className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-3 sm:p-4"
       style={{
         background:
-          'radial-gradient(circle at 50% 42%, #3a2a21 0%, #241914 68%, #18100c 100%)',
+          'radial-gradient(circle at 50% 42%, #4c2b44 0%, #302033 70%, #211524 100%)',
       }}
     >
       <div className="relative flex w-full max-w-[1060px] flex-col items-center justify-center">
-        {/* Physical mounted pop-up board thickness & warm shadow */}
+        {/* Crisp Cozy Pixel display bezel */}
         <div
-          className="relative w-full rounded-[8px] p-[6px]"
+          className="relative w-full p-[6px]"
           style={{
-            backgroundColor: '#c8ab82',
-            backgroundImage: 'var(--paper-fibre)',
+            backgroundColor: '#694555',
+            border: '4px solid #38243a',
             boxShadow:
-              'inset 1px 1px 0 rgb(251 246 234 / 0.55), 0 0 0 2px #3e2618, 0 5px 0 #8a6c49, 0 18px 34px rgb(12 7 4 / 0.62)',
+              'inset 0 2px 0 #9b6263, inset 0 -3px 0 #41273a, 6px 6px 0 #211524',
           }}
         >
           <canvas
@@ -403,26 +464,27 @@ export function OfficeCanvas({
             width={LOGICAL_WIDTH}
             height={LOGICAL_HEIGHT}
             onClick={handleCanvasClick}
-            className="block h-auto max-h-[calc(100vh-124px)] w-full cursor-pointer rounded-[4px] border border-[#3e2618]/65 bg-[#e2d5be]"
+            style={{ imageRendering: 'pixelated' }}
+            className="block h-auto max-h-[calc(100vh-124px)] w-full cursor-pointer border-2 border-[#38243a] bg-[#4c2b44]"
             aria-label="Mapa 2D do escritório da NovaPag"
           />
 
           {floatingToast && (
-            <div className="paper-pop-enter pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 rounded-[5px] border-2 border-[#3e2618] bg-[#557252] px-4 py-1.5 font-paper text-xs font-bold tracking-wide text-[#fbf6ea] shadow-[2px_3px_0_rgba(62,38,24,0.65)]">
+            <div className="cp-pop pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 border-2 border-[#38243a] bg-[#35614e] px-4 py-1.5 font-mono text-xs font-bold tracking-wide text-[#fff3cc] shadow-[3px_3px_0_#38243a]">
               {floatingToast}
             </div>
           )}
 
-          <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap items-center gap-2 rounded-[4px] border border-[#3e2618]/75 bg-[#f4ead6]/95 px-3 py-1 font-paper text-[11px] text-[#3e2618] shadow-[1px_2px_0_rgba(62,38,24,0.35)]">
-            <span>WASD / Setas ou clique no chão</span>
-            <span className="text-[#8b6d54]">•</span>
-            <span>E / Clique para interagir</span>
-            <span className="text-[#8b6d54]">•</span>
+          <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap items-center gap-2 border-2 border-[#38243a] bg-[#f9ce9e]/95 px-3 py-1 font-mono text-[11px] font-bold text-[#38243a] shadow-[3px_3px_0_#38243a]">
+            <span>WASD / Setas ou clique</span>
+            <span className="text-[#8b4860]">•</span>
+            <span>E / Clique: interagir</span>
+            <span className="text-[#8b4860]">•</span>
             <span>Tab: Tablet</span>
             {nearbyLabel && (
               <>
-                <span className="text-[#8b6d54]">•</span>
-                <span className="font-bold text-[#9e4b32]">{nearbyLabel}</span>
+                <span className="text-[#8b4860]">•</span>
+                <span className="text-[#ae4f43]">{nearbyLabel}</span>
               </>
             )}
           </div>

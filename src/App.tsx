@@ -33,6 +33,7 @@ import {
 import type { PersonaId, PipelineStageStatus } from './types/domain';
 import type { DialogueChoice, DialogueLine, StationId } from './types/rpg';
 import type { NearbyInteractable } from './rpg/officeMap';
+import type { OfficeWorldSignals } from './rpg/pixelSprites';
 import { playSfx } from './rpg/soundEngine';
 import { TitleScreen } from './components/rpg/TitleScreen';
 import { GameHud } from './components/rpg/GameHud';
@@ -78,6 +79,10 @@ export default function App() {
   const [activeDialogue, setActiveDialogue] = useState<ActiveDialogue | null>(null);
   const [fastTravelRequest, setFastTravelRequest] = useState<FastTravelRequest | null>(null);
   const [floatingToast, setFloatingToast] = useState<string | null>(null);
+  const [deployCelebration, setDeployCelebration] = useState<{
+    untilMs: number;
+    station: 'player_pc' | 'server_terminal';
+  }>({ untilMs: 0, station: 'player_pc' });
   const [engineStatus, setEngineStatus] = useState<EngineStatus>('loading');
   const [engineError, setEngineError] = useState<string | undefined>(undefined);
   const [isRunning, setIsRunning] = useState(false);
@@ -573,6 +578,10 @@ export default function App() {
 
     dispatch({ type: 'MERGE_AND_DEPLOY', ticketId: selectedTicket.id });
     playSfx('deploy', state.rpg.muted);
+    setDeployCelebration({
+      untilMs: performance.now() + 2600,
+      station: selectedTicket.type === 'incident' ? 'server_terminal' : 'player_pc',
+    });
     setFloatingToast(
       alreadyShipped
         ? `${selectedTicket.id} atualizado em produção!`
@@ -580,6 +589,36 @@ export default function App() {
     );
     dispatch({ type: 'SET_VIEW', view: 'rpg' });
   }, [selectedTicket, selectedTicketProgress, state.rpg.muted, dispatch]);
+
+  const worldSignals = useMemo<OfficeWorldSignals>(() => {
+    const sprintTickets = pythonTrack.tickets.filter(
+      (t) => t.sprintNumber === progress.currentSprint,
+    );
+    return {
+      completedCount: stats.completedCount,
+      cleanCodeCount: stats.cleanCodeCount,
+      incidentsResolved: stats.incidentsResolved,
+      squadTrust: state.rpg.squadTrust,
+      choicesMade: state.rpg.choicesMade,
+      sprintTicketStatuses: sprintTickets.map(
+        (t) => progress.ticketProgress[t.id]?.status ?? 'backlog',
+      ),
+      sprintCleanFlags: sprintTickets.map((t) =>
+        Boolean(progress.ticketProgress[t.id]?.cleanCodeEarned),
+      ),
+      deployCelebrationUntilMs: deployCelebration.untilMs,
+      deployTargetStation: deployCelebration.station,
+    };
+  }, [
+    progress.currentSprint,
+    progress.ticketProgress,
+    stats.completedCount,
+    stats.cleanCodeCount,
+    stats.incidentsResolved,
+    state.rpg.squadTrust,
+    state.rpg.choicesMade,
+    deployCelebration,
+  ]);
 
   let objectiveLabel = 'Acompanhe a história';
   let objectiveTargetId: PersonaId | StationId | null = null;
@@ -622,12 +661,12 @@ export default function App() {
   );
 
   const warningBanner = storageWarning ? (
-    <div className="flex items-center justify-between gap-2 border-b border-[#b37421]/60 bg-[#f2e2c4] px-4 py-2 text-xs font-medium text-[#5d3c11]">
+    <div className="flex items-center justify-between gap-2 border-b-2 border-[#38243a] bg-[#f6c580] px-4 py-2 text-xs font-bold text-[#38243a]">
       <span>{storageWarning}</span>
       <button
         type="button"
         onClick={() => setStorageWarning(null)}
-        className="paper-btn cursor-pointer px-2 py-0.5 font-paper text-[11px] font-bold"
+        className="cp-btn cursor-pointer px-2 py-0.5 font-mono text-[11px] font-bold"
       >
         Fechar
       </button>
@@ -636,7 +675,7 @@ export default function App() {
 
   if (!state.rpg.started) {
     return (
-      <div className="flex h-full min-h-screen flex-col bg-[#231812] text-[#3e2618]">
+      <div className="flex h-full min-h-screen flex-col bg-[#302033] text-[#38243a]">
         {warningBanner}
         <TitleScreen
           hasSavedProgress={hasSavedProgress}
@@ -671,7 +710,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-full min-h-screen flex-col bg-[#231812] text-[#3e2618]">
+    <div className="flex h-full min-h-screen flex-col bg-[#302033] text-[#38243a]">
       <GameHud
         chapterNumber={progress.currentSprint}
         chapterTitle={chapterConfig.title}
@@ -710,6 +749,7 @@ export default function App() {
         disabled={officeDisabled}
         objectiveTargetId={objectiveTargetId}
         objectiveUrgent={objectiveUrgent}
+        worldSignals={worldSignals}
         fastTravelRequest={fastTravelRequest}
         floatingToast={floatingToast}
         onInteract={handleOfficeInteract}

@@ -60,33 +60,33 @@ export function GameHud({
   const isAlert = productionHealth < 100;
 
   return (
-    <header className="paper-ribbon-top relative z-20 flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
-      {/* Chapter & Player stamp */}
+    <header className="cp-hud-bar relative z-20 flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
+      {/* Chapter & Player */}
       <div className="flex items-center gap-3">
         <div className="flex flex-col">
           <div className="flex items-center gap-1.5">
-            <span className="rounded-[3px] border border-[#3e2618]/70 bg-[#445570] px-1.5 py-0.5 font-paper text-[10px] font-bold tracking-widest text-[#fbf6ea] shadow-[1px_1px_0_rgba(62,38,24,0.4)]">
+            <span className="border-2 border-[#38243a] bg-[#4c2b44] px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-[#f6c580]">
               CAP. {chapterNumber}
             </span>
-            <span className="font-paper text-[13px] font-bold text-[#3e2618]">
+            <span className="cp-title text-[13px] text-[#38243a]">
               {chapterTitle}
             </span>
           </div>
-          <div className="text-[11px] font-medium text-[#664935]">
+          <div className="text-[11px] font-semibold text-[#5c3a56]">
             {playerName} •{' '}
-            <span className="font-paper font-bold text-[#557252]">{rank}</span>
+            <span className="font-mono font-bold text-[#35614e]">{rank}</span>
           </div>
         </div>
 
-        <div className="paper-card-inset hidden items-center gap-1.5 px-2.5 py-1 sm:flex">
-          <Zap className="h-3.5 w-3.5 text-[#b37421]" />
+        <div className="cp-inset hidden items-center gap-1.5 px-2.5 py-1 sm:flex">
+          <Zap className="h-3.5 w-3.5 text-[#ae4f43]" />
           <div className="flex flex-col">
-            <span className="font-paper text-[10px] font-bold text-[#3e2618]">
+            <span className="font-mono text-[10px] font-bold text-[#38243a]">
               {totalXp} XP
             </span>
-            <div className="h-1.5 w-16 overflow-hidden rounded-[2px] border border-[#3e2618]/35 bg-[#efe0c2]">
+            <div className="h-2 w-16 border border-[#38243a] bg-[#302033]">
               <div
-                className="h-full bg-[#557252] transition-all duration-300"
+                className="h-full bg-[#f6c580] transition-all duration-300"
                 style={{ width: `${xpPercent}%` }}
               />
             </div>
@@ -94,26 +94,23 @@ export function GameHud({
         </div>
       </div>
 
-      {/* Objective ticket + terracotta stamp button */}
+      {/* Objective + Fast Travel */}
       <div
-        className={`flex items-center gap-2 rounded-[5px] border px-2.5 py-1 shadow-[1px_2px_0_rgba(62,38,24,0.28)] ${
+        className={`flex items-center gap-2 border-2 border-[#38243a] px-2.5 py-1 shadow-[3px_3px_0_#38243a] ${
           objectiveUrgent
-            ? 'border-[#8f2d36] bg-[#edd1cd] text-[#6d1f26]'
-            : 'border-[#3e2618]/65 bg-[#f4ead6] text-[#3e2618]'
+            ? 'bg-[#e3a3ab] text-[#38243a]'
+            : 'bg-[#fff3cc] text-[#38243a]'
         }`}
-        style={{ backgroundImage: 'var(--paper-fibre)' }}
       >
-        <span className="max-w-[240px] truncate font-paper text-[11px] font-bold">
+        <span className="max-w-[240px] truncate font-mono text-[11px] font-bold">
           Objetivo: {objectiveLabel}
         </span>
         {canFastTravel && (
           <button
             type="button"
             onClick={onFastTravel}
-            className={`inline-flex cursor-pointer items-center gap-1 px-2.5 py-0.5 font-paper text-[11px] font-bold ${
-              objectiveUrgent
-                ? 'rounded-[3px] border border-[#5f1c23] bg-[#a53c48] text-[#fbf6ea] shadow-[1px_2px_0_#5f1c23] hover:bg-[#91313c]'
-                : 'paper-btn-primary'
+            className={`inline-flex cursor-pointer items-center gap-1 px-2.5 py-0.5 font-mono text-[11px] font-bold ${
+              objectiveUrgent ? 'cp-btn-danger' : 'cp-btn-primary'
             }`}
           >
             <Navigation className="h-3 w-3" />
@@ -122,13 +119,13 @@ export function GameHud({
         )}
       </div>
 
-      {/* Meters + Paper Controls */}
+      {/* Meters + Controls */}
       <div className="flex flex-wrap items-center gap-2">
         <div
-          className={`flex items-center gap-1 rounded-[4px] border px-2 py-1 text-[11px] font-bold ${
+          className={`flex items-center gap-1 border-2 border-[#38243a] px-2 py-1 font-mono text-[11px] font-bold ${
             isAlert
-              ? 'border-[#8f2d36] bg-[#edd1cd] text-[#7c232c]'
-              : 'border-[#3e2618]/45 bg-[#dfe6d8] text-[#3b5638]'
+              ? 'bg-[#9b3546] text-[#fff3cc]'
+              : 'bg-[#cfe3d4] text-[#244537]'
           }`}
           title="Saúde de Produção"
         >
@@ -137,32 +134,32 @@ export function GameHud({
         </div>
 
         <div
-          className="flex items-center gap-1 rounded-[4px] border border-[#3e2618]/45 bg-[#dde4ec] px-2 py-1 text-[11px] font-bold text-[#334663]"
+          className="flex items-center gap-1 border-2 border-[#38243a] bg-[#e2d4e8] px-2 py-1 font-mono text-[11px] font-bold text-[#38243a]"
           title="Confiança da Squad"
         >
-          <HeartHandshake className="h-3.5 w-3.5" />
+          <HeartHandshake className="h-3.5 w-3.5 text-[#6b3e5c]" />
           <span>{squadTrust}</span>
         </div>
 
         <div
-          className="paper-card-inset hidden items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold xl:flex"
+          className="cp-inset hidden items-center gap-1.5 px-2.5 py-1 font-mono text-[11px] font-bold xl:flex"
           title={engineErrorMessage}
         >
           {engineStatus === 'loading' || engineStatus === 'idle' ? (
             <>
-              <Loader2 className="h-3 w-3 animate-spin text-[#b37421]" />
-              <span className="text-[#664935]">Carregando...</span>
+              <Loader2 className="h-3 w-3 animate-spin text-[#ae4f43]" />
+              <span className="text-[#5c3a56]">Carregando...</span>
             </>
           ) : engineStatus === 'ready' ? (
             <>
-              <span className="h-2 w-2 rounded-full bg-[#557252] ring-1 ring-[#3e2618]/40" />
-              <span className="text-[#3b5638]">Python pronto</span>
+              <span className="h-2 w-2 border border-[#38243a] bg-[#35614e]" />
+              <span className="text-[#244537]">Python pronto</span>
             </>
           ) : (
             <button
               type="button"
               onClick={onRetryEngine}
-              className="flex cursor-pointer items-center gap-1 text-[#8f2d36] hover:underline"
+              className="flex cursor-pointer items-center gap-1 text-[#9b3546] hover:underline"
             >
               <RefreshCw className="h-3 w-3" />
               Tentar novamente
@@ -174,7 +171,7 @@ export function GameHud({
           type="button"
           onClick={onToggleMute}
           aria-label={muted ? 'Ativar som' : 'Silenciar som'}
-          className="paper-btn cursor-pointer p-1.5"
+          className="cp-btn cursor-pointer p-1.5"
         >
           {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
         </button>
@@ -182,9 +179,9 @@ export function GameHud({
         <button
           type="button"
           onClick={onOpenTablet}
-          className="paper-btn inline-flex cursor-pointer items-center gap-1.5 px-2.5 py-1 font-paper text-[11px] font-bold"
+          className="cp-btn inline-flex cursor-pointer items-center gap-1.5 px-2.5 py-1 font-mono text-[11px] font-bold"
         >
-          <Tablet className="h-3.5 w-3.5 text-[#445570]" />
+          <Tablet className="h-3.5 w-3.5 text-[#6b3e5c]" />
           Tablet
         </button>
 
@@ -192,7 +189,7 @@ export function GameHud({
           type="button"
           onClick={onReturnTitle}
           aria-label="Voltar ao início"
-          className="paper-btn cursor-pointer p-1.5"
+          className="cp-btn cursor-pointer p-1.5"
         >
           <Home className="h-3.5 w-3.5" />
         </button>

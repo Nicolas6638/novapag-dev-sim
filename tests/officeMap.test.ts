@@ -3,8 +3,10 @@ import {
   OFFICE_NPCS,
   OFFICE_STATIONS,
   PLAYER_SPAWN,
+  findInteractableAtTile,
   findNearbyInteractable,
   findTilePath,
+  getTargetInteractPoint,
   isWalkableTile,
 } from '../src/rpg/officeMap';
 
@@ -36,5 +38,21 @@ describe('officeMap', () => {
 
     const farAway = findNearbyInteractable(12, 12);
     expect(farAway).toBeNull();
+  });
+
+  it('honors liveNpcPositions when an NPC moves away from home', () => {
+    const live = { helena: { x: 20, y: 11 } };
+
+    const atHome = findNearbyInteractable(6, 9, live);
+    expect(atHome?.id).not.toBe('helena');
+
+    const atCoffee = findNearbyInteractable(20, 12, live);
+    expect(atCoffee?.id).toBe('helena');
+
+    const clickedCoffee = findInteractableAtTile(20, 11, live);
+    expect(clickedCoffee?.id).toBe('helena');
+
+    const interactSpot = getTargetInteractPoint('helena', PLAYER_SPAWN, live);
+    expect(Math.hypot(interactSpot.x - 20, interactSpot.y - 11)).toBeCloseTo(1, 5);
   });
 });

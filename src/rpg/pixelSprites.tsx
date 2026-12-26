@@ -274,6 +274,26 @@ function getGroundCache(currentSprint: 1 | 2 | 3 | 4): HTMLCanvasElement {
     ctx.fillRect(rx - 4, fy, 4, 3);
     ctx.fillRect(rx + rw, fy, 4, 3);
   }
+  // Subtle printed architectural diamond emblem in rug center (walkable, decorative)
+  const rcx = rx + rw / 2;
+  const rcy = ry + rh * 0.56;
+  ctx.strokeStyle = 'rgba(158, 75, 50, 0.22)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(rcx, rcy - 30);
+  ctx.lineTo(rcx + 38, rcy);
+  ctx.lineTo(rcx, rcy + 30);
+  ctx.lineTo(rcx - 38, rcy);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(rcx, rcy, 15, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.font = '700 8px Georgia, serif';
+  ctx.fillStyle = 'rgba(62, 38, 24, 0.28)';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('NOVAPAG', rcx, rcy + 0.5);
   ctx.restore();
 
   // 3. Stitched border on QA & Finance rug
@@ -410,14 +430,14 @@ function drawWallStampPlaque(
 ): void {
   ctx.save();
   ctx.font = '700 8.5px Georgia, serif';
-  const w = Math.max(54, ctx.measureText(text).width + 14);
+  const w = Math.max(60, ctx.measureText(text).width + 24);
   const h = 15;
   drawPaperRect(ctx, cx - w / 2, cy - h / 2, w, h, PAPER_COLORS.card, 2.5, 1.1, true);
-  // Small wax-dot accents
+  // Small wax-dot accents with generous spacing from text
   ctx.fillStyle = accentHex;
   ctx.beginPath();
-  ctx.arc(cx - w / 2 + 4.5, cy, 1.8, 0, Math.PI * 2);
-  ctx.arc(cx + w / 2 - 4.5, cy, 1.8, 0, Math.PI * 2);
+  ctx.arc(cx - w / 2 + 6, cy, 1.8, 0, Math.PI * 2);
+  ctx.arc(cx + w / 2 - 6, cy, 1.8, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = PAPER_COLORS.ink;
   ctx.textAlign = 'center';
@@ -980,16 +1000,16 @@ export function drawOfficeScene(
 
   // Floor ink stamps (non-overlapping open tiles)
   ctx.save();
-  ctx.font = '700 8px Georgia, serif';
+  ctx.font = '700 8.5px Georgia, serif';
   ctx.textAlign = 'left';
-  ctx.fillStyle = 'rgba(62, 38, 24, 0.56)';
+  ctx.fillStyle = 'rgba(62, 38, 24, 0.74)';
   ctx.fillText(
     params.currentSprint === 4
       ? 'WAR ROOM · BLACK FRIDAY'
       : params.currentSprint === 3
         ? 'LAB ENGENHARIA'
         : 'CHECKOUT',
-    1.3 * TILE_SIZE,
+    1.25 * TILE_SIZE,
     9.45 * TILE_SIZE,
   );
   ctx.fillText('COPA', 19.35 * TILE_SIZE, 10.45 * TILE_SIZE);
@@ -1030,16 +1050,12 @@ export function drawOfficeScene(
     }
   }
 
-  // Smart label dodging: nudge "Você" upward/downward if directly underneath an NPC label
-  const nearNpcAbove = OFFICE_NPCS.some(
-    (npc) =>
-      Math.abs(npc.x - params.player.x) < 1.1 &&
-      params.player.y > npc.y &&
-      params.player.y - npc.y < 1.3,
-  );
-
   for (const npc of OFFICE_NPCS) {
     const npcRise = getRiseForRow(npc.y, params.riseElapsedSec);
+    const isThisNpcAbovePlayer =
+      Math.abs(npc.x - params.player.x) < 1.1 &&
+      params.player.y > npc.y &&
+      params.player.y - npc.y < 1.3;
     items.push({
       y: npc.y + 0.35,
       draw: () =>
@@ -1052,7 +1068,7 @@ export function drawOfficeScene(
           params.timeMs,
           shadowHex,
           npcRise,
-          { text: npc.name, offsetY: nearNpcAbove ? -44 : 2 },
+          { text: npc.name, offsetY: isThisNpcAbovePlayer ? -52 : 2 },
           params.nearby?.kind === 'npc' && params.nearby.id === npc.id,
         ),
     });

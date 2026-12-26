@@ -155,7 +155,21 @@ export function DialogueBox({
               onClick={handleAdvance}
               className="min-h-[44px] cursor-pointer text-[14px] leading-relaxed text-[#3e2618]"
             >
-              {fullText.slice(0, revealed)}
+              {fullText
+                .slice(0, revealed)
+                .split(/(`[^`]+`)/g)
+                .map((part, i) =>
+                  part.startsWith('`') && part.endsWith('`') && part.length > 2 ? (
+                    <code
+                      key={i}
+                      className="rounded-[3px] border border-[#3e2618]/25 bg-[#e7d6b5] px-1 py-0.5 font-mono text-[12px] font-semibold text-[#6e311f]"
+                    >
+                      {part.slice(1, -1)}
+                    </code>
+                  ) : (
+                    part
+                  ),
+                )}
             </p>
 
             {pendingChoices && !isTyping ? (

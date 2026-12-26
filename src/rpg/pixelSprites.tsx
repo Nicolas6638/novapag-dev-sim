@@ -1297,6 +1297,8 @@ export function drawOfficeScene(
       moving: false,
     }));
 
+  const labelQueue: Array<() => void> = [];
+
   for (const actor of liveActors) {
     const npcMeta = OFFICE_NPCS.find((n) => n.id === actor.id)!;
     const isNpcAbovePlayer =
@@ -1304,6 +1306,10 @@ export function drawOfficeScene(
       params.player.y > actor.y &&
       params.player.y - actor.y < 1.3;
     const hasQuestOnNpc = params.objectiveTargetId === actor.id;
+    const isNearbyNpc = params.nearby?.kind === 'npc' && params.nearby.id === actor.id;
+    // Flip label upward only when standing below NPC AND no quest marker / prompt occupies that space
+    const labelOffsetY =
+      isNpcAbovePlayer && !hasQuestOnNpc && !isNearbyNpc ? -48 : 2;
 
     let bubble: { symbol: string; urgent: boolean } | null = null;
     if (!hasQuestOnNpc) {
@@ -1334,10 +1340,27 @@ export function drawOfficeScene(
           actor.moving,
           params.timeMs,
           reduced,
-          { text: npcMeta.name, offsetY: isNpcAbovePlayer ? -48 : 2 },
-          params.nearby?.kind === 'npc' && params.nearby.id === actor.id,
+          undefined,
+          isNearbyNpc,
           bubble,
         ),
+    });
+
+    labelQueue.push(() => {
+      const px = Math.round(actor.x * TILE_SIZE);
+      const py = Math.round(actor.y * TILE_SIZE);
+      ctx.save();
+      ctx.font = 'bold 8.5px monospace';
+      const w = Math.ceil(ctx.measureText(npcMeta.name).width) + 10;
+      const h = 13;
+      const lx = Math.round(px + 16 - w / 2);
+      const ly = Math.round(py + 30 + labelOffsetY);
+      pxBox(ctx, lx, ly, w, h, CP.surface, CP.outline, CP.cream);
+      ctx.fillStyle = CP.ink;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(npcMeta.name, px + 16, ly + 7);
+      ctx.restore();
     });
   }
 
@@ -1354,15 +1377,36 @@ export function drawOfficeScene(
         params.player.moving,
         params.timeMs,
         reduced,
-        { text: 'Você', offsetY: 2, isPlayer: true },
+        undefined,
         false,
         null,
       ),
+  });
+  labelQueue.push(() => {
+    const px = Math.round(params.player.x * TILE_SIZE);
+    const py = Math.round(params.player.y * TILE_SIZE);
+    ctx.save();
+    ctx.font = 'bold 8.5px monospace';
+    const w = Math.ceil(ctx.measureText('Você').width) + 10;
+    const h = 13;
+    const lx = Math.round(px + 16 - w / 2);
+    const ly = Math.round(py + 32);
+    pxBox(ctx, lx, ly, w, h, CP.accent, CP.outline, '#d97a66');
+    ctx.fillStyle = CP.cream;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Você', px + 16, ly + 7);
+    ctx.restore();
   });
 
   entries.sort((a, b) => a.y - b.y);
   for (const item of entries) {
     item.draw();
+  }
+
+  // Render character name tags on top of props (never occluded by whiteboard)
+  for (const drawLabel of labelQueue) {
+    drawLabel();
   }
 
   // 5. Squad Trust warm ambient fairy lights over Sprint Hub rug

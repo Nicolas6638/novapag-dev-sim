@@ -216,7 +216,20 @@ export function TicketWorkspace({
               Especificação técnica (Helena — Tech Lead)
             </h2>
             <p className="text-xs font-medium leading-relaxed text-[#38243a]">
-              {ticket.techBrief}
+              {ticket.techBrief
+                .split(/(`[^`]+`)/g)
+                .map((part, i) =>
+                  part.startsWith('`') && part.endsWith('`') && part.length > 2 ? (
+                    <code
+                      key={i}
+                      className="border border-[#38243a] bg-[#302033] px-1 py-0.5 font-mono text-[11px] font-semibold text-[#f6c580]"
+                    >
+                      {part.slice(1, -1)}
+                    </code>
+                  ) : (
+                    part
+                  ),
+                )}
             </p>
             <pre className="mt-2 whitespace-pre-wrap break-words border-2 border-[#38243a] bg-[#181421] px-3 py-2 font-mono text-[11px] leading-relaxed text-[#f6c580]">
               {ticket.signature}

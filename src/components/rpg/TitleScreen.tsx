@@ -68,12 +68,12 @@ export function TitleScreen({
           </span>
         </div>
 
-        <div className="flex w-full flex-col items-center gap-5 px-7 py-7 sm:px-10">
-          <div className="flex flex-col items-center gap-2 text-center">
-            <h1 className="cp-title text-3xl text-[#38243a] sm:text-4xl">
+        <div className="flex w-full flex-col items-center gap-3.5 px-6 py-5 sm:px-9">
+          <div className="flex flex-col items-center gap-1.5 text-center">
+            <h1 className="cp-title text-2xl text-[#38243a] sm:text-3xl">
               NovaPag: <span className="text-[#ae4f43]">Código em Produção</span>
             </h1>
-            <p className="max-w-lg text-sm leading-relaxed text-[#5c3a56]">
+            <p className="max-w-lg text-xs leading-relaxed text-[#5c3a56] sm:text-sm">
               Explore um escritório vivo em pixel art, converse com a squad autônoma, resolva incidentes P0 na Sala de Servidores e evolua de{' '}
               <strong className="text-[#38243a]">Estagiário</strong> a{' '}
               <strong className="text-[#38243a]">Sênior</strong> escrevendo Python real no navegador.
@@ -81,10 +81,10 @@ export function TitleScreen({
           </div>
 
           {/* Squad crisp 24x24 pixel portrait lineup */}
-          <div className="cp-inset flex items-center gap-4 px-5 py-3">
+          <div className="cp-inset flex items-center gap-4 px-5 py-2.5">
             {(['helena', 'rafael', 'camila', 'diego'] as const).map((p) => (
-              <div key={p} className="flex flex-col items-center gap-1.5">
-                <PixelPortrait speaker={p} mood="happy" size={48} />
+              <div key={p} className="flex flex-col items-center gap-1">
+                <PixelPortrait speaker={p} mood="happy" size={44} />
                 <span className="font-mono text-[10px] font-bold capitalize text-[#38243a]">
                   {p}
                 </span>

@@ -36,139 +36,164 @@ export function TitleScreen({
   };
 
   return (
-    <div className="relative flex h-full min-h-screen w-full flex-col items-center justify-center overflow-hidden bg-[#090d16] p-6 text-[#e6edf3]">
-      {/* Subtle retro grid backdrop */}
+    <div
+      className="relative flex h-full min-h-screen w-full flex-col items-center justify-center overflow-hidden p-5 sm:p-8"
+      style={{
+        background:
+          'radial-gradient(circle at 50% 38%, #3c2b21 0%, #241914 68%, #18100c 100%)',
+      }}
+    >
+      {/* Subtle architectural cutting-mat grid lines on the desk surround */}
       <div
-        className="pointer-events-none absolute inset-0 opacity-20"
+        className="pointer-events-none absolute inset-0 opacity-15"
         style={{
           backgroundImage:
-            'linear-gradient(to right, #1e293b 1px, transparent 1px), linear-gradient(to bottom, #1e293b 1px, transparent 1px)',
-          backgroundSize: '32px 32px',
+            'linear-gradient(to right, #c8ab82 1px, transparent 1px), linear-gradient(to bottom, #c8ab82 1px, transparent 1px)',
+          backgroundSize: '36px 36px',
         }}
       />
 
-      <div className="relative z-10 flex w-full max-w-2xl flex-col items-center gap-6 rounded-2xl border border-[#28303b] bg-[#161b22]/95 p-8 shadow-2xl backdrop-blur">
-        <div className="flex flex-col items-center gap-2 text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/40 bg-indigo-500/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-indigo-300">
-            <TerminalSquare className="h-3.5 w-3.5" />
-            RPG 2D de Programação Python
-          </div>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            NovaPag: <span className="text-indigo-400">Código em Produção</span>
-          </h1>
-          <p className="max-w-lg text-sm text-[#9aa6b2]">
-            Explore o escritório, converse com a equipe, enfrente incidentes P0 na Sala de Servidores e evolua de <strong>Estagiário</strong> a <strong>Sênior</strong> escrevendo Python de verdade no navegador.
-          </p>
-        </div>
-
-        {/* Squad mini lineup */}
-        <div className="flex items-center gap-3 rounded-xl border border-[#28303b] bg-[#0d1117] px-4 py-2.5">
-          {(['helena', 'rafael', 'camila', 'diego'] as const).map((p) => (
-            <div key={p} className="flex flex-col items-center gap-1">
-              <PixelPortrait speaker={p} mood="happy" size={40} />
-              <span className="text-[10px] font-medium capitalize text-[#9aa6b2]">{p}</span>
-            </div>
-          ))}
-        </div>
-
-        {!creating && hasSavedProgress ? (
-          <div className="flex w-full max-w-md flex-col gap-3">
-            <button
-              type="button"
-              onClick={onContinue}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500"
-            >
-              <Play className="h-4 w-4 fill-current" />
-              Continuar Campanha ({savedPlayerName} · {savedRank} · {savedCompleted}/{savedTotal})
-            </button>
-            <button
-              type="button"
-              onClick={() => setCreating(true)}
-              className="w-full rounded-lg border border-[#374151] bg-[#0d1117] px-5 py-2.5 text-sm font-medium text-[#e6edf3] transition hover:bg-[#1f2630]"
-            >
-              Novo Jogo
-            </button>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="flex w-full max-w-md flex-col gap-4">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="rpg-player-name"
-                className="block text-xs font-semibold uppercase tracking-wider text-[#9aa6b2]"
-              >
-                Nome do seu personagem
-              </label>
-              <input
-                id="rpg-player-name"
-                type="text"
-                maxLength={24}
-                value={playerName}
-                onChange={(e) => setPlayerName(e.target.value)}
-                placeholder="Ex.: Lucas, Mariana, Dev..."
-                className="w-full rounded-lg border border-[#374151] bg-[#0d1117] px-3.5 py-2.5 text-sm text-white placeholder:text-[#6e7b88] focus:border-indigo-500 focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <span className="block text-xs font-semibold uppercase tracking-wider text-[#9aa6b2]">
-                Escolha seu avatar em pixel art
-              </span>
-              <div className="grid grid-cols-4 gap-2.5">
-                {AVATAR_IDS.map((id) => {
-                  const selected = avatarId === id;
-                  const meta = AVATAR_PALETTES[id];
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setAvatarId(id)}
-                      className={`flex flex-col items-center gap-1.5 rounded-lg border p-2.5 transition ${
-                        selected
-                          ? 'border-indigo-400 bg-indigo-500/20 ring-1 ring-indigo-400'
-                          : 'border-[#28303b] bg-[#0d1117] hover:border-[#4b5563]'
-                      }`}
-                    >
-                      <PixelPortrait speaker="player" mood="happy" avatarId={id} size={48} />
-                      <span className="text-[11px] font-medium text-[#e6edf3]">{meta.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-2 pt-1">
-              <button
-                type="submit"
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500"
-              >
-                <Sparkles className="h-4 w-4" />
-                Começar Jornada
-              </button>
-              {hasSavedProgress && (
-                <button
-                  type="button"
-                  onClick={() => setCreating(false)}
-                  className="text-xs text-[#9aa6b2] hover:text-[#e6edf3]"
-                >
-                  Voltar para Continuar Campanha
-                </button>
-              )}
-            </div>
-          </form>
-        )}
-
-        <div className="flex items-center gap-3 pt-1">
-          <button
-            type="button"
-            onClick={onOpenBackup}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#28303b] bg-[#0d1117] px-3 py-1.5 text-xs text-[#9aa6b2] transition hover:text-[#e6edf3]"
-          >
-            <DatabaseBackup className="h-3.5 w-3.5" />
-            Backup JSON
-          </button>
-          <span className="text-[11px] text-[#6e7b88]">
-            18 missões Python • Pyodide real no navegador
+      {/* Pop-up album cover card */}
+      <div className="paper-sheet paper-atlas-frame paper-sheet-enter relative z-10 flex w-full max-w-2xl flex-col items-center overflow-hidden">
+        {/* Torn colored paper header band (like paper-ui.jpg) */}
+        <div
+          className="paper-torn-strip flex w-full items-center justify-center gap-2 px-6 pt-4 pb-6 text-[#fbf6ea]"
+          style={{
+            backgroundColor: '#3f7371',
+            backgroundImage: 'var(--paper-fibre)',
+          }}
+        >
+          <TerminalSquare className="h-3.5 w-3.5 text-[#ffc45a]" />
+          <span className="paper-label text-[11px]">
+            RPG 2D em Papel • Programação Python
           </span>
+        </div>
+
+        <div className="flex w-full flex-col items-center gap-5 px-7 pt-2 pb-8 sm:px-10">
+          <div className="flex flex-col items-center gap-2 text-center">
+            <h1 className="font-paper text-3xl font-bold tracking-tight text-[#3e2618] sm:text-4xl">
+              NovaPag: <span className="text-[#9e4b32]">Código em Produção</span>
+            </h1>
+            <p className="max-w-lg text-sm leading-relaxed text-[#664935]">
+              Explore o escritório em diorama de papel, converse com a squad, enfrente incidentes P0 na Sala de Servidores e evolua de{' '}
+              <strong className="text-[#3e2618]">Estagiário</strong> a{' '}
+              <strong className="text-[#3e2618]">Sênior</strong> escrevendo Python de verdade no navegador.
+            </p>
+          </div>
+
+          {/* Squad paper puppet lineup */}
+          <div className="paper-card-inset flex items-center gap-4 px-5 py-3">
+            {(['helena', 'rafael', 'camila', 'diego'] as const).map((p) => (
+              <div key={p} className="flex flex-col items-center gap-1">
+                <PixelPortrait speaker={p} mood="happy" size={48} />
+                <span className="font-paper text-[10px] font-bold capitalize tracking-wide text-[#3e2618]">
+                  {p}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {!creating && hasSavedProgress ? (
+            <div className="flex w-full max-w-md flex-col gap-3">
+              <button
+                type="button"
+                onClick={onContinue}
+                className="paper-btn-sage flex w-full cursor-pointer items-center justify-center gap-2 px-5 py-3 font-paper text-sm font-bold tracking-wide"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                Continuar Campanha ({savedPlayerName} · {savedRank} · {savedCompleted}/{savedTotal})
+              </button>
+              <button
+                type="button"
+                onClick={() => setCreating(true)}
+                className="paper-btn w-full cursor-pointer px-5 py-2.5 font-paper text-sm font-bold tracking-wide"
+              >
+                Novo Jogo
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="flex w-full max-w-md flex-col gap-4">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="rpg-player-name"
+                  className="paper-label block text-[11px] text-[#664935]"
+                >
+                  Nome do seu personagem
+                </label>
+                <input
+                  id="rpg-player-name"
+                  type="text"
+                  maxLength={24}
+                  value={playerName}
+                  onChange={(e) => setPlayerName(e.target.value)}
+                  placeholder="Ex.: Lucas, Mariana, Dev..."
+                  className="paper-card-inset w-full px-3.5 py-2.5 text-sm font-medium text-[#3e2618] placeholder:text-[#7d614b]/70 focus:outline-2 focus:outline-dashed focus:outline-[#9e4b32]"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <span className="paper-label block text-[11px] text-[#664935]">
+                  Escolha seu boneco de papel
+                </span>
+                <div className="grid grid-cols-4 gap-2.5">
+                  {AVATAR_IDS.map((id) => {
+                    const selected = avatarId === id;
+                    const meta = AVATAR_PALETTES[id];
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setAvatarId(id)}
+                        className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-[5px] p-2 transition ${
+                          selected
+                            ? 'bg-[#e7d6b5] ring-2 ring-[#9e4b32] shadow-[inset_1px_1px_0_rgba(251,246,234,0.8),2px_3px_0_rgba(158,75,50,0.45)]'
+                            : 'paper-btn'
+                        }`}
+                      >
+                        <PixelPortrait speaker="player" mood="happy" avatarId={id} size={48} />
+                        <span className="font-paper text-[11px] font-bold text-[#3e2618]">
+                          {meta.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2 pt-1">
+                <button
+                  type="submit"
+                  className="paper-btn-primary flex w-full cursor-pointer items-center justify-center gap-2 px-5 py-3 font-paper text-sm font-bold tracking-wider uppercase"
+                >
+                  <Sparkles className="h-4 w-4 text-[#ffc45a]" />
+                  Começar Jornada
+                </button>
+                {hasSavedProgress && (
+                  <button
+                    type="button"
+                    onClick={() => setCreating(false)}
+                    className="cursor-pointer font-paper text-xs font-semibold text-[#664935] underline decoration-dashed underline-offset-4 hover:text-[#3e2618]"
+                  >
+                    Voltar para Continuar Campanha
+                  </button>
+                )}
+              </div>
+            </form>
+          )}
+
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={onOpenBackup}
+              className="paper-btn inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 font-paper text-xs font-bold"
+            >
+              <DatabaseBackup className="h-3.5 w-3.5 text-[#445570]" />
+              Backup JSON
+            </button>
+            <span className="font-paper text-[11px] italic text-[#7d614b]">
+              18 missões Python • Pyodide real no navegador
+            </span>
+          </div>
         </div>
       </div>
     </div>

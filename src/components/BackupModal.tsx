@@ -49,6 +49,7 @@ export function BackupModal({
       }
     };
     reader.readAsText(file);
+    ev.target.value = '';
   };
 
   const handlePasteImport = () => {
@@ -67,19 +68,27 @@ export function BackupModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18100c]/75 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label="Backup e reinício de carreira"
     >
-      <div className="w-full max-w-lg rounded-xl border border-[#28303b] bg-[#161b22] shadow-2xl">
-        <header className="flex items-center justify-between border-b border-[#28303b] px-5 py-3.5">
-          <h2 className="text-sm font-semibold text-[#e6edf3]">Backup & Dados Locais</h2>
+      <div className="paper-sheet paper-sheet-enter w-full max-w-lg overflow-hidden">
+        <header
+          className="flex items-center justify-between border-b-2 border-[#3e2618]/65 px-5 py-3.5"
+          style={{
+            backgroundColor: '#e7d6b5',
+            backgroundImage: 'var(--paper-fibre)',
+          }}
+        >
+          <h2 className="font-paper text-sm font-bold text-[#3e2618]">
+            Backup & Dados Locais
+          </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fechar backup"
-            className="rounded p-1 text-[#9aa6b2] hover:bg-[#1f2630] hover:text-[#e6edf3]"
+            className="paper-btn cursor-pointer p-1"
           >
             <X className="h-4 w-4" />
           </button>
@@ -87,23 +96,27 @@ export function BackupModal({
 
         <div className="space-y-5 p-5">
           <section className="space-y-2">
-            <h3 className="text-xs font-semibold text-[#e6edf3]">Exportar progresso</h3>
-            <p className="text-xs text-[#9aa6b2]">
+            <h3 className="font-paper text-xs font-bold text-[#3e2618]">
+              Exportar progresso
+            </h3>
+            <p className="text-xs text-[#664935]">
               Salve um arquivo JSON com todos os rascunhos, sprints e estrelas Código Limpo.
             </p>
             <button
               type="button"
               onClick={handleDownload}
-              className="inline-flex items-center gap-2 rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-500"
+              className="paper-btn-slate inline-flex cursor-pointer items-center gap-2 px-3 py-1.5 font-paper text-xs font-bold"
             >
               <Download className="h-3.5 w-3.5" />
               Baixar backup JSON
             </button>
           </section>
 
-          <section className="space-y-2 border-t border-[#28303b] pt-4">
-            <h3 className="text-xs font-semibold text-[#e6edf3]">Importar progresso</h3>
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[#28303b] bg-[#0d1117] px-3 py-1.5 text-xs font-medium text-[#e6edf3] hover:border-[#374151]">
+          <section className="space-y-2 border-t border-dashed border-[#3e2618]/25 pt-4">
+            <h3 className="font-paper text-xs font-bold text-[#3e2618]">
+              Importar progresso
+            </h3>
+            <label className="paper-btn inline-flex cursor-pointer items-center gap-2 px-3 py-1.5 font-paper text-xs font-bold">
               <Upload className="h-3.5 w-3.5" />
               <span>Selecionar arquivo .json</span>
               <input
@@ -117,13 +130,13 @@ export function BackupModal({
               value={importText}
               onChange={(e) => setImportText(e.target.value)}
               rows={4}
-              placeholder='Ou cole aqui o JSON do backup (schemaVersion: 1)...'
-              className="w-full rounded-md border border-[#28303b] bg-[#0d1117] p-2.5 font-mono text-[11px] text-[#e6edf3] placeholder:text-[#6e7b88] focus:border-indigo-500 focus:outline-none"
+              placeholder="Ou cole aqui o JSON do backup (schemaVersion: 2)..."
+              className="paper-card-inset w-full p-2.5 font-mono text-[11px] text-[#3e2618] placeholder:text-[#7d614b]/75 focus:outline-2 focus:outline-dashed focus:outline-[#9e4b32]"
             />
             <button
               type="button"
               onClick={handlePasteImport}
-              className="rounded-md border border-indigo-500/40 bg-indigo-500/15 px-3 py-1.5 text-xs font-medium text-indigo-200 hover:bg-indigo-500/25"
+              className="paper-btn-primary cursor-pointer px-3 py-1.5 font-paper text-xs font-bold"
             >
               Restaurar JSON colado
             </button>
@@ -131,18 +144,18 @@ export function BackupModal({
 
           {feedback && (
             <div
-              className={`rounded-md border px-3 py-2 text-xs ${
+              className={`rounded-[4px] border px-3 py-2 text-xs font-medium ${
                 feedback.kind === 'ok'
-                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
-                  : 'border-rose-500/40 bg-rose-500/10 text-rose-200'
+                  ? 'border-[#557252]/50 bg-[#dfe6d8] text-[#355332]'
+                  : 'border-[#8f2d36]/50 bg-[#efd1cd] text-[#6d1f26]'
               }`}
             >
               {feedback.text}
             </div>
           )}
 
-          <section className="space-y-2 border-t border-[#28303b] pt-4">
-            <h3 className="flex items-center gap-1.5 text-xs font-semibold text-rose-300">
+          <section className="space-y-2 border-t border-dashed border-[#3e2618]/25 pt-4">
+            <h3 className="flex items-center gap-1.5 font-paper text-xs font-bold text-[#8f2d36]">
               <AlertTriangle className="h-3.5 w-3.5" />
               Reiniciar carreira
             </h3>
@@ -150,13 +163,13 @@ export function BackupModal({
               <button
                 type="button"
                 onClick={() => setConfirmReset(true)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-200 hover:bg-rose-500/20"
+                className="paper-btn inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 font-paper text-xs font-bold text-[#8f2d36]"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Zerar todo o progresso
               </button>
             ) : (
-              <div className="flex flex-wrap items-center gap-2 rounded-md border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-100">
+              <div className="flex flex-wrap items-center gap-2 rounded-[4px] border border-[#8f2d36]/50 bg-[#efd1cd] p-3 text-xs text-[#6d1f26]">
                 <span>Tem certeza? Todos os tickets e rascunhos serão apagados.</span>
                 <button
                   type="button"
@@ -165,14 +178,14 @@ export function BackupModal({
                     setConfirmReset(false);
                     onClose();
                   }}
-                  className="rounded bg-rose-600 px-2.5 py-1 font-semibold text-white hover:bg-rose-500"
+                  className="cursor-pointer rounded-[3px] border border-[#5f1c23] bg-[#a53c48] px-2.5 py-1 font-paper font-bold text-[#fbf6ea] hover:bg-[#91313c]"
                 >
                   Confirmar reset
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmReset(false)}
-                  className="rounded border border-[#374151] px-2.5 py-1 text-[#9aa6b2] hover:text-[#e6edf3]"
+                  className="paper-btn cursor-pointer px-2.5 py-1 font-paper font-bold"
                 >
                   Cancelar
                 </button>

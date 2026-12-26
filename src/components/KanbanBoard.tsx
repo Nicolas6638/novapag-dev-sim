@@ -25,20 +25,35 @@ export interface KanbanBoardProps {
   onOpenTicket: (ticketId: string) => void;
 }
 
-const COLUMNS: { id: ColumnStatus; label: string; accent: string }[] = [
-  { id: 'backlog', label: 'Backlog', accent: 'text-[#6e7b88]' },
-  { id: 'todo', label: 'A Fazer', accent: 'text-sky-400' },
-  { id: 'in_progress', label: 'Em Progresso', accent: 'text-amber-400' },
-  { id: 'in_review', label: 'Em Review / CI', accent: 'text-indigo-400' },
-  { id: 'production', label: 'Em Produção', accent: 'text-emerald-400' },
+const COLUMNS: { id: ColumnStatus; label: string; accent: string; pin: string }[] = [
+  { id: 'backlog', label: 'Backlog', accent: 'text-[#664935]', pin: '#8b7a68' },
+  { id: 'todo', label: 'A Fazer', accent: 'text-[#31556b]', pin: '#48768f' },
+  { id: 'in_progress', label: 'Em Progresso', accent: 'text-[#8c5a18]', pin: '#c98838' },
+  { id: 'in_review', label: 'Em Review / CI', accent: 'text-[#4f3b68]', pin: '#6d5787' },
+  { id: 'production', label: 'Em Produção', accent: 'text-[#3b5c38]', pin: '#557252' },
 ];
 
 const TYPE_META: Record<TicketType, { label: string; classes: string }> = {
-  feature: { label: 'Feature', classes: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
-  bugfix: { label: 'Bugfix', classes: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
-  refactor: { label: 'Refatoração', classes: 'bg-violet-500/15 text-violet-300 border-violet-500/30' },
-  performance: { label: 'Performance', classes: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30' },
-  incident: { label: 'Incidente P0', classes: 'bg-rose-500/20 text-rose-300 border-rose-500/40' },
+  feature: {
+    label: 'Feature',
+    classes: 'bg-[#dbe7ee] text-[#284a5e] border-[#48768f]/40',
+  },
+  bugfix: {
+    label: 'Bugfix',
+    classes: 'bg-[#f2e2c4] text-[#7a4b12] border-[#c98838]/45',
+  },
+  refactor: {
+    label: 'Refatoração',
+    classes: 'bg-[#e6dfee] text-[#49375f] border-[#6d5787]/40',
+  },
+  performance: {
+    label: 'Performance',
+    classes: 'bg-[#d8e6e5] text-[#295452] border-[#3f7371]/40',
+  },
+  incident: {
+    label: 'Incidente P0',
+    classes: 'bg-[#efd1cd] text-[#7c232c] border-[#a53c48]/50',
+  },
 };
 
 export function KanbanBoard({ track, progress, onOpenTicket }: KanbanBoardProps) {
@@ -56,13 +71,19 @@ export function KanbanBoard({ track, progress, onOpenTicket }: KanbanBoardProps)
   ).length;
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto p-4 lg:p-5">
+    <div
+      className="flex h-full flex-col gap-4 overflow-y-auto p-4 lg:p-5"
+      style={{
+        backgroundColor: '#efe0c2',
+        backgroundImage: 'var(--paper-fibre)',
+      }}
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight text-[#e6edf3]">
+          <h1 className="font-paper text-lg font-bold tracking-tight text-[#3e2618]">
             {sprintDef?.title ?? `Sprint ${viewedSprint}`}
           </h1>
-          <p className="mt-0.5 text-xs text-[#9aa6b2]">
+          <p className="mt-0.5 text-xs font-medium text-[#664935]">
             {completedInSprint}/{sprintTickets.length} tickets em produção
             {!sprintUnlocked && ' • Sprint bloqueada (trava rígida)'}
           </p>
@@ -81,16 +102,14 @@ export function KanbanBoard({ track, progress, onOpenTicket }: KanbanBoardProps)
                 key={sprint.number}
                 type="button"
                 onClick={() => setViewedSprint(sprint.number)}
-                className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition ${
-                  isActive
-                    ? 'border-indigo-500/60 bg-indigo-500/20 text-indigo-200'
-                    : 'border-[#28303b] bg-[#161b22] text-[#9aa6b2] hover:border-[#374151] hover:text-[#e6edf3]'
+                className={`flex cursor-pointer items-center gap-1.5 px-2.5 py-1.5 font-paper text-xs font-bold ${
+                  isActive ? 'paper-btn-primary' : 'paper-btn'
                 }`}
               >
                 {!unlocked ? (
-                  <Lock className="h-3 w-3 text-[#6e7b88]" />
+                  <Lock className={`h-3 w-3 ${isActive ? 'text-[#fbf6ea]' : 'text-[#7d614b]'}`} />
                 ) : done ? (
-                  <CheckCircle2 className="h-3 w-3 text-emerald-400" />
+                  <CheckCircle2 className={`h-3 w-3 ${isActive ? 'text-[#ffc45a]' : 'text-[#557252]'}`} />
                 ) : null}
                 <span>
                   S{sprint.number} · {sprint.tier}
@@ -102,10 +121,10 @@ export function KanbanBoard({ track, progress, onOpenTicket }: KanbanBoardProps)
       </div>
 
       {!sprintUnlocked && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+        <div className="flex items-start gap-2.5 rounded-[5px] border border-[#b37421]/60 bg-[#f2e2c4] px-3.5 py-2.5 text-xs text-[#5d3c11] shadow-[1px_2px_0_rgba(62,38,24,0.18)]">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#9a6318]" />
           <div>
-            <span className="font-semibold">Sprint {viewedSprint} bloqueada (trava rígida):</span>{' '}
+            <span className="font-paper font-bold">Sprint {viewedSprint} bloqueada (trava rígida):</span>{' '}
             conclua 100% dos tickets obrigatórios da Sprint {progress.currentSprint} — incluindo o
             Incidente P0 — para receber a promoção e desbloquear estes desafios.
           </div>
@@ -113,14 +132,14 @@ export function KanbanBoard({ track, progress, onOpenTicket }: KanbanBoardProps)
       )}
 
       {activeIncident && viewedSprint === progress.currentSprint && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-[#8f2d36]/60 bg-[#efd1cd] px-4 py-3 shadow-[2px_3px_0_rgba(110,34,42,0.28)]">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#9e313d]" />
             <div>
-              <div className="text-xs font-semibold text-rose-200">
+              <div className="font-paper text-xs font-bold text-[#6d1f26]">
                 Incidente P0 em Produção — {activeIncident.id}: {activeIncident.title}
               </div>
-              <p className="mt-0.5 text-xs text-rose-100/80">
+              <p className="mt-0.5 text-xs text-[#7c2b33]">
                 {activeIncident.incidentAlert}
               </p>
             </div>
@@ -128,7 +147,7 @@ export function KanbanBoard({ track, progress, onOpenTicket }: KanbanBoardProps)
           <button
             type="button"
             onClick={() => onOpenTicket(activeIncident.id)}
-            className="rounded-md bg-rose-500 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-400"
+            className="cursor-pointer rounded-[4px] border border-[#5f1c23] bg-[#a53c48] px-3 py-1.5 font-paper text-xs font-bold text-[#fbf6ea] shadow-[1px_2px_0_#5f1c23] hover:bg-[#91313c]"
           >
             Resolver Hotfix
           </button>
@@ -145,18 +164,24 @@ export function KanbanBoard({ track, progress, onOpenTicket }: KanbanBoardProps)
           return (
             <section
               key={col.id}
-              className="flex min-h-[180px] flex-col rounded-lg border border-[#28303b] bg-[#161b22]/70"
+              className="paper-card-inset flex min-h-[180px] flex-col"
             >
-              <header className="flex items-center justify-between border-b border-[#28303b] px-3 py-2">
-                <span className={`text-xs font-semibold ${col.accent}`}>{col.label}</span>
-                <span className="rounded bg-[#0d1117] px-1.5 py-0.5 text-[11px] text-[#6e7b88]">
+              <header className="flex items-center justify-between border-b border-dashed border-[#3e2618]/25 px-3 py-2">
+                <span className={`flex items-center gap-1.5 font-paper text-xs font-bold ${col.accent}`}>
+                  <span
+                    className="h-2.5 w-2.5 rounded-full border border-[#3e2618]/50"
+                    style={{ backgroundColor: col.pin }}
+                  />
+                  {col.label}
+                </span>
+                <span className="rounded-[3px] border border-[#3e2618]/25 bg-[#f4ead6] px-1.5 py-0.5 font-paper text-[11px] font-bold text-[#664935]">
                   {cards.length}
                 </span>
               </header>
 
               <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto p-2.5">
                 {cards.length === 0 ? (
-                  <div className="rounded border border-dashed border-[#28303b] px-2.5 py-4 text-center text-[11px] text-[#6e7b88]">
+                  <div className="rounded-[4px] border border-dashed border-[#3e2618]/25 px-2.5 py-4 text-center font-paper text-[11px] italic text-[#7d614b]">
                     Nenhum ticket
                   </div>
                 ) : (
@@ -171,54 +196,54 @@ export function KanbanBoard({ track, progress, onOpenTicket }: KanbanBoardProps)
                         type="button"
                         disabled={!unlocked}
                         onClick={() => onOpenTicket(ticket.id)}
-                        className={`group flex flex-col gap-2 rounded-lg border p-3 text-left transition ${
+                        className={`group flex flex-col gap-2 rounded-[4px] p-3 text-left transition ${
                           !unlocked
-                            ? 'cursor-not-allowed border-[#28303b] bg-[#0d1117]/60 opacity-65'
+                            ? 'cursor-not-allowed border border-[#3e2618]/25 bg-[#e7d6b5]/70 opacity-65'
                             : ticket.type === 'incident' && tp?.status !== 'production'
-                              ? 'border-rose-500/40 bg-[#0d1117] hover:border-rose-400 hover:bg-[#1f2630]'
-                              : 'border-[#28303b] bg-[#0d1117] hover:border-indigo-500/50 hover:bg-[#1f2630]'
+                              ? 'paper-card cursor-pointer border-l-4 border-l-[#a53c48] hover:-translate-y-0.5'
+                              : 'paper-card cursor-pointer border-l-4 border-l-[#445570] hover:-translate-y-0.5'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1.5">
-                          <span className="font-mono text-[11px] font-semibold text-[#9aa6b2]">
+                          <span className="font-mono text-[11px] font-bold text-[#664935]">
                             {ticket.id}
                           </span>
                           <span
-                            className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${typeInfo.classes}`}
+                            className={`whitespace-nowrap rounded-[3px] border px-1.5 py-0.5 text-[10px] font-semibold ${typeInfo.classes}`}
                           >
                             {typeInfo.label}
                           </span>
                         </div>
 
-                        <div className="text-xs font-medium leading-snug text-[#e6edf3]">
+                        <div className="font-paper text-xs font-bold leading-snug text-[#3e2618]">
                           {ticket.title}
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 text-[11px] text-[#6e7b88]">
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-[#664935]">
                           <span className="truncate">{ticket.topic}</span>
                           {!unlocked && (
-                            <Lock className="h-3 w-3 shrink-0" />
+                            <Lock className="h-3 w-3 shrink-0 text-[#7d614b]" />
                           )}
                         </div>
 
-                        <div className="flex items-center justify-between border-t border-[#28303b] pt-2 text-[11px]">
-                          <span className="flex items-center gap-1 text-amber-300/90">
+                        <div className="flex items-center justify-between border-t border-dashed border-[#3e2618]/20 pt-2 text-[11px]">
+                          <span className="flex items-center gap-1 font-bold text-[#9a6318]">
                             <Zap className="h-3 w-3" />
                             {ticket.xp} XP
                           </span>
 
                           {tp?.cleanCodeEarned ? (
-                            <span className="flex items-center gap-1 text-emerald-300">
-                              <Star className="h-3 w-3 fill-emerald-400 text-emerald-400" />
+                            <span className="flex items-center gap-1 font-bold text-[#3f613b]">
+                              <Star className="h-3 w-3 fill-[#557252] text-[#557252]" />
                               Limpo
                             </span>
                           ) : tp?.status === 'production' ? (
-                            <span className="flex items-center gap-1 text-sky-300/80">
+                            <span className="flex items-center gap-1 font-bold text-[#31556b]">
                               <Sparkles className="h-3 w-3" />
                               +{ticket.cleanCodeBonusXp} XP
                             </span>
                           ) : ticket.unlockAfterCompletedCount && !unlocked ? (
-                            <span className="text-[10px] text-[#6e7b88]">
+                            <span className="text-[10px] text-[#7d614b]">
                               Após {ticket.unlockAfterCompletedCount} entregas
                             </span>
                           ) : null}

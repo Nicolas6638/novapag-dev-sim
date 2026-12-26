@@ -9,25 +9,39 @@ export interface ChapterIntroOverlayProps {
 export function ChapterIntroOverlay({ chapter, onStart }: ChapterIntroOverlayProps) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18100c]/75 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label={`${chapter.codeName}: ${chapter.title}`}
     >
-      <div className="w-full max-w-md rounded-2xl border border-indigo-500/50 bg-[#161b22] p-8 text-center shadow-2xl">
-        <div className="text-xs font-bold uppercase tracking-[0.25em] text-indigo-400">
-          {chapter.codeName}
-        </div>
-        <h2 className="mt-2 text-2xl font-extrabold text-white">{chapter.title}</h2>
-        <p className="mt-1.5 text-xs font-medium text-emerald-300">{chapter.subtitle}</p>
-        <button
-          type="button"
-          onClick={onStart}
-          className="mt-6 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500"
+      <div className="paper-sheet paper-atlas-frame paper-sheet-enter w-full max-w-md overflow-hidden text-center">
+        <div
+          className="paper-torn-strip px-6 pt-4 pb-5 text-[#fbf6ea]"
+          style={{
+            backgroundColor: '#445570',
+            backgroundImage: 'var(--paper-fibre)',
+          }}
         >
-          <Play className="h-4 w-4 fill-current" />
-          Iniciar Capítulo
-        </button>
+          <div className="paper-label text-[11px] text-[#ffc45a]">
+            {chapter.codeName}
+          </div>
+        </div>
+        <div className="px-8 pt-3 pb-8">
+          <h2 className="font-paper text-2xl font-bold text-[#3e2618]">
+            {chapter.title}
+          </h2>
+          <p className="mt-1.5 font-paper text-xs font-semibold italic text-[#557252]">
+            {chapter.subtitle}
+          </p>
+          <button
+            type="button"
+            onClick={onStart}
+            className="paper-btn-primary mt-6 inline-flex cursor-pointer items-center gap-2 px-6 py-2.5 font-paper text-sm font-bold tracking-wider uppercase"
+          >
+            <Play className="h-4 w-4 fill-current" />
+            Iniciar Capítulo
+          </button>
+        </div>
       </div>
     </div>
   );

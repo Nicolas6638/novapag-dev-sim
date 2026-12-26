@@ -127,29 +127,33 @@ export function DialogueBox({
       role="dialog"
       aria-label={`Diálogo com ${speakerName}`}
     >
-      <div className="w-full max-w-4xl rounded-xl border-2 border-indigo-500/60 bg-[#0d1117]/95 p-4 shadow-2xl backdrop-blur">
+      <div className="paper-sheet paper-fold-enter relative w-full max-w-4xl border-t-4 border-[#9e4b32] p-4 sm:p-5">
         <div className="flex items-start gap-4">
-          <PixelPortrait
-            speaker={current.speaker}
-            mood={current.mood}
-            avatarId={avatarId}
-            size={68}
-          />
+          <div className="shrink-0 rounded-[8px] bg-[#e7d6b5] p-1 shadow-[inset_1px_1px_2px_rgba(62,38,24,0.2)]">
+            <PixelPortrait
+              speaker={current.speaker}
+              mood={current.mood}
+              avatarId={avatarId}
+              size={72}
+            />
+          </div>
 
           <div className="min-w-0 flex-1 space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-bold text-white">{speakerName}</span>
-              <span className="rounded bg-[#1f2630] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-indigo-300">
+            <div className="flex flex-wrap items-center gap-2 border-b border-dashed border-[#3e2618]/25 pb-1.5">
+              <span className="font-paper text-base font-bold text-[#3e2618]">
+                {speakerName}
+              </span>
+              <span className="rounded-[3px] border border-[#3e2618]/45 bg-[#445570] px-2 py-0.5 font-paper text-[10px] font-bold uppercase tracking-widest text-[#fbf6ea]">
                 {speakerRole}
               </span>
-              <span className="ml-auto font-mono text-[10px] text-[#6e7b88]">
+              <span className="ml-auto font-paper text-xs italic text-[#7d614b]">
                 {index + 1}/{lines.length}
               </span>
             </div>
 
             <p
               onClick={handleAdvance}
-              className="min-h-[44px] cursor-pointer text-sm leading-relaxed text-[#e6edf3]"
+              className="min-h-[44px] cursor-pointer text-[14px] leading-relaxed text-[#3e2618]"
             >
               {fullText.slice(0, revealed)}
             </p>
@@ -161,9 +165,10 @@ export function DialogueBox({
                     key={choice.id}
                     type="button"
                     onClick={() => handleSelectChoice(choice)}
-                    className="rounded-lg border border-indigo-500/50 bg-indigo-500/15 px-3 py-2 text-left text-xs font-medium text-indigo-100 transition hover:border-indigo-400 hover:bg-indigo-500/25"
+                    className="paper-btn cursor-pointer px-3.5 py-2.5 text-left text-xs font-semibold leading-snug text-[#3e2618] hover:bg-[#efe0c2]"
                   >
-                    ▶ {choice.label}
+                    <span className="mr-1.5 text-[#9e4b32]">▶</span>
+                    {choice.label}
                   </button>
                 ))}
               </div>
@@ -172,7 +177,7 @@ export function DialogueBox({
                 <button
                   type="button"
                   onClick={handleAdvance}
-                  className="inline-flex items-center gap-1 rounded-md bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-500"
+                  className="paper-btn-primary inline-flex cursor-pointer items-center gap-1 px-4 py-1.5 font-paper text-xs font-bold tracking-wider uppercase"
                 >
                   <span>
                     {isTyping

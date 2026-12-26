@@ -622,12 +622,12 @@ export default function App() {
   );
 
   const warningBanner = storageWarning ? (
-    <div className="flex items-center justify-between gap-2 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
+    <div className="flex items-center justify-between gap-2 border-b border-[#b37421]/60 bg-[#f2e2c4] px-4 py-2 text-xs font-medium text-[#5d3c11]">
       <span>{storageWarning}</span>
       <button
         type="button"
         onClick={() => setStorageWarning(null)}
-        className="rounded px-2 py-0.5 text-[11px] font-medium hover:bg-amber-500/20"
+        className="paper-btn cursor-pointer px-2 py-0.5 font-paper text-[11px] font-bold"
       >
         Fechar
       </button>
@@ -636,7 +636,7 @@ export default function App() {
 
   if (!state.rpg.started) {
     return (
-      <div className="flex h-full min-h-screen flex-col bg-[#090d16] text-[#e6edf3]">
+      <div className="flex h-full min-h-screen flex-col bg-[#231812] text-[#3e2618]">
         {warningBanner}
         <TitleScreen
           hasSavedProgress={hasSavedProgress}
@@ -671,7 +671,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-full min-h-screen flex-col bg-[#090d16] text-[#e6edf3]">
+    <div className="flex h-full min-h-screen flex-col bg-[#231812] text-[#3e2618]">
       <GameHud
         chapterNumber={progress.currentSprint}
         chapterTitle={chapterConfig.title}

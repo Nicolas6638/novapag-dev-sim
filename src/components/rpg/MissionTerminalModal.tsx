@@ -80,27 +80,27 @@ export function MissionTerminalModal({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex flex-col bg-[#0d1117]/98"
+      className="fixed inset-0 z-40 flex flex-col bg-[#231812]"
       role="dialog"
       aria-modal="true"
       aria-label={`Terminal de missão ${ticket.id}`}
     >
-      {/* Squad live reaction strip */}
-      <div className="flex items-center justify-between gap-3 border-b border-[#28303b] bg-[#10151d] px-4 py-2">
-        <div className="flex items-center gap-3">
-          <PixelPortrait speaker={reactionSpeaker} mood={reactionMood} size={36} />
-          <div className="text-xs">
-            <span className="font-semibold capitalize text-indigo-300">
+      {/* Squad live reaction strip styled as a stitched paper note */}
+      <div className="paper-ribbon-top flex items-center justify-between gap-3 px-4 py-2">
+        <div className="flex min-w-0 items-center gap-3">
+          <PixelPortrait speaker={reactionSpeaker} mood={reactionMood} size={40} />
+          <div className="min-w-0 text-xs leading-snug">
+            <span className="font-paper font-bold capitalize text-[#9e4b32]">
               {reactionSpeaker}
             </span>
-            <span className="mx-1.5 text-[#475569]">•</span>
-            <span className="text-[#e6edf3]">{reactionText}</span>
+            <span className="mx-1.5 text-[#8b6d54]">•</span>
+            <span className="text-[#3e2618]">{reactionText}</span>
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#28303b] bg-[#161b22] px-2.5 py-1.5 text-xs text-[#9aa6b2] hover:text-white"
+          className="paper-btn inline-flex shrink-0 cursor-pointer items-center gap-1 px-3 py-1.5 font-paper text-xs font-bold"
         >
           <X className="h-3.5 w-3.5" />
           Voltar ao Escritório

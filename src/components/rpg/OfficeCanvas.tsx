@@ -14,7 +14,7 @@ import {
   type NearbyInteractable,
   type TilePoint,
 } from '../../rpg/officeMap';
-import { drawOfficeScene } from '../../rpg/pixelSprites';
+import { drawOfficeScene, type ClickMarkState } from '../../rpg/pixelSprites';
 import { playSfx } from '../../rpg/soundEngine';
 
 export interface FastTravelRequest {
@@ -50,6 +50,11 @@ function isTypingInFormField(target: EventTarget | null): boolean {
   return false;
 }
 
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 export function OfficeCanvas({
   currentSprint,
   themeMode,
@@ -71,6 +76,9 @@ export function OfficeCanvas({
   const pendingInteractRef = useRef<NearbyInteractable | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const stepSoundCooldownRef = useRef(0);
+  const riseStartRef = useRef<number | null>(null);
+  const clickMarkRef = useRef<ClickMarkState | null>(null);
+  const clickSeqRef = useRef(1);
   const [nearbyLabel, setNearbyLabel] = useState<string | null>(null);
 
   const propsRef = useRef({
@@ -97,6 +105,15 @@ export function OfficeCanvas({
     onInteract,
     onOpenTablet,
   };
+
+  // Re-trigger gentle pop-up hinge rise when changing chapter/sprint
+  useEffect(() => {
+    if (prefersReducedMotion()) {
+      riseStartRef.current = -10000;
+      return;
+    }
+    riseStartRef.current = performance.now();
+  }, [currentSprint]);
 
   // Handle fast-travel button clicks ("Ir ⚡")
   useEffect(() => {
@@ -235,10 +252,15 @@ export function OfficeCanvas({
             posRef.current.x = target.x;
             posRef.current.y = target.y;
             pathRef.current.shift();
-            if (pathRef.current.length === 0 && pendingInteractRef.current) {
-              const interactTarget = pendingInteractRef.current;
-              pendingInteractRef.current = null;
-              p.onInteract(interactTarget);
+            if (pathRef.current.length === 0) {
+              if (clickMarkRef.current && clickMarkRef.current.fadeOutAt === null) {
+                clickMarkRef.current.fadeOutAt = now;
+              }
+              if (pendingInteractRef.current) {
+                const interactTarget = pendingInteractRef.current;
+                pendingInteractRef.current = null;
+                p.onInteract(interactTarget);
+              }
             }
           } else {
             posRef.current.x += (tx / dist) * speed * dt;
@@ -260,8 +282,24 @@ export function OfficeCanvas({
         return prev === next ? prev : next;
       });
 
+      const riseElapsedSec =
+        riseStartRef.current === null
+          ? 0
+          : riseStartRef.current < 0
+            ? 10
+            : (now - riseStartRef.current) / 1000;
+
+      if (
+        clickMarkRef.current &&
+        clickMarkRef.current.fadeOutAt !== null &&
+        now - clickMarkRef.current.fadeOutAt > 950
+      ) {
+        clickMarkRef.current = null;
+      }
+
       drawOfficeScene(ctx!, {
         timeMs: now,
+        riseElapsedSec,
         currentSprint: p.currentSprint,
         themeMode: p.themeMode,
         incidentActive: p.incidentActive,
@@ -275,6 +313,7 @@ export function OfficeCanvas({
         objectiveTargetId: p.objectiveTargetId,
         objectiveUrgent: p.objectiveUrgent,
         nearby,
+        clickMark: clickMarkRef.current,
       });
 
       rafId = window.requestAnimationFrame(frame);
@@ -296,12 +335,26 @@ export function OfficeCanvas({
 
     const clickedInteractable = findInteractableAtTile(tx, ty);
     if (clickedInteractable) {
-      const dist = Math.hypot(clickedInteractable.x - posRef.current.x, clickedInteractable.y - posRef.current.y);
+      clickMarkRef.current = {
+        x: clickedInteractable.x,
+        y: clickedInteractable.y,
+        startedAt: performance.now(),
+        fadeOutAt: null,
+        seed: clickSeqRef.current++,
+      };
+      const dist = Math.hypot(
+        clickedInteractable.x - posRef.current.x,
+        clickedInteractable.y - posRef.current.y,
+      );
       if (dist <= 1.65) {
+        clickMarkRef.current.fadeOutAt = performance.now();
         onInteract(clickedInteractable);
         return;
       }
-      const path = findTilePath(posRef.current, { x: clickedInteractable.x, y: clickedInteractable.y });
+      const path = findTilePath(posRef.current, {
+        x: clickedInteractable.x,
+        y: clickedInteractable.y,
+      });
       if (path.length > 0) {
         pendingInteractRef.current = clickedInteractable;
         pathRef.current = path;
@@ -312,40 +365,67 @@ export function OfficeCanvas({
     }
 
     pendingInteractRef.current = null;
-    pathRef.current = findTilePath(posRef.current, { x: tx, y: ty });
+    const path = findTilePath(posRef.current, { x: tx, y: ty });
+    pathRef.current = path;
+    if (path.length > 0) {
+      const dest = path[path.length - 1];
+      clickMarkRef.current = {
+        x: dest.x,
+        y: dest.y,
+        startedAt: performance.now(),
+        fadeOutAt: null,
+        seed: clickSeqRef.current++,
+      };
+    }
   };
 
   return (
-    <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#090d16] p-3">
-      <div className="relative flex w-full max-w-[1060px] items-center justify-center">
-        <canvas
-          ref={canvasRef}
-          width={LOGICAL_WIDTH}
-          height={LOGICAL_HEIGHT}
-          onClick={handleCanvasClick}
-          style={{ imageRendering: 'pixelated' }}
-          className="h-auto max-h-[calc(100vh-110px)] w-full cursor-pointer rounded-xl border-2 border-[#28303b] bg-[#0d1117] shadow-2xl"
-          aria-label="Mapa 2D do escritório da NovaPag"
-        />
+    <div
+      className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-3 sm:p-4"
+      style={{
+        background:
+          'radial-gradient(circle at 50% 42%, #3a2a21 0%, #241914 68%, #18100c 100%)',
+      }}
+    >
+      <div className="relative flex w-full max-w-[1060px] flex-col items-center justify-center">
+        {/* Physical mounted pop-up board thickness & warm shadow */}
+        <div
+          className="relative w-full rounded-[8px] p-[6px]"
+          style={{
+            backgroundColor: '#c8ab82',
+            backgroundImage: 'var(--paper-fibre)',
+            boxShadow:
+              'inset 1px 1px 0 rgb(251 246 234 / 0.55), 0 0 0 2px #3e2618, 0 5px 0 #8a6c49, 0 18px 34px rgb(12 7 4 / 0.62)',
+          }}
+        >
+          <canvas
+            ref={canvasRef}
+            width={LOGICAL_WIDTH}
+            height={LOGICAL_HEIGHT}
+            onClick={handleCanvasClick}
+            className="block h-auto max-h-[calc(100vh-124px)] w-full cursor-pointer rounded-[4px] border border-[#3e2618]/65 bg-[#e2d5be]"
+            aria-label="Mapa 2D do escritório da NovaPag"
+          />
 
-        {floatingToast && (
-          <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 rounded-full border border-emerald-400/60 bg-emerald-950/90 px-4 py-1.5 text-xs font-bold text-emerald-200 shadow-lg">
-            {floatingToast}
-          </div>
-        )}
-
-        <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap items-center gap-2 rounded-lg border border-[#28303b] bg-[#0d1117]/85 px-3 py-1.5 text-[11px] text-[#9aa6b2] backdrop-blur">
-          <span>WASD / Setas ou clique no chão</span>
-          <span className="text-[#475569]">•</span>
-          <span>E / Clique para interagir</span>
-          <span className="text-[#475569]">•</span>
-          <span>Tab: Tablet</span>
-          {nearbyLabel && (
-            <>
-              <span className="text-[#475569]">•</span>
-              <span className="font-semibold text-indigo-300">{nearbyLabel}</span>
-            </>
+          {floatingToast && (
+            <div className="paper-pop-enter pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 rounded-[5px] border-2 border-[#3e2618] bg-[#557252] px-4 py-1.5 font-paper text-xs font-bold tracking-wide text-[#fbf6ea] shadow-[2px_3px_0_rgba(62,38,24,0.65)]">
+              {floatingToast}
+            </div>
           )}
+
+          <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap items-center gap-2 rounded-[4px] border border-[#3e2618]/75 bg-[#f4ead6]/95 px-3 py-1 font-paper text-[11px] text-[#3e2618] shadow-[1px_2px_0_rgba(62,38,24,0.35)]">
+            <span>WASD / Setas ou clique no chão</span>
+            <span className="text-[#8b6d54]">•</span>
+            <span>E / Clique para interagir</span>
+            <span className="text-[#8b6d54]">•</span>
+            <span>Tab: Tablet</span>
+            {nearbyLabel && (
+              <>
+                <span className="text-[#8b6d54]">•</span>
+                <span className="font-bold text-[#9e4b32]">{nearbyLabel}</span>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </div>

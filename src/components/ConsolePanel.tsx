@@ -115,13 +115,13 @@ export function ConsolePanel({
     ev.cleanCodeEligible;
 
   return (
-    <section className="flex h-64 min-h-[210px] shrink-0 flex-col rounded-lg border border-[#28303b] bg-[#161b22]">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#28303b] px-3">
-        <div className="flex items-center gap-1">
+    <section className="flex min-h-[260px] flex-1 flex-col rounded-lg border border-[#28303b] bg-[#161b22] lg:h-64 lg:min-h-[210px] lg:flex-none">
+      <header className="cp-no-scrollbar flex items-center justify-between gap-2 overflow-x-auto border-b border-[#28303b] px-2 sm:px-3">
+        <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={() => onSelectTab('local')}
-            className={`flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition ${
+            className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2 text-xs font-medium transition sm:px-3 ${
               activeTab === 'local'
                 ? 'border-indigo-400 text-[#e6edf3]'
                 : 'border-transparent text-[#9aa6b2] hover:text-[#e6edf3]'
@@ -133,7 +133,7 @@ export function ConsolePanel({
           <button
             type="button"
             onClick={() => onSelectTab('pr')}
-            className={`flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition ${
+            className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2 text-xs font-medium transition sm:px-3 ${
               activeTab === 'pr'
                 ? 'border-indigo-400 text-[#e6edf3]'
                 : 'border-transparent text-[#9aa6b2] hover:text-[#e6edf3]'
@@ -145,7 +145,7 @@ export function ConsolePanel({
           <button
             type="button"
             onClick={() => onSelectTab('hints')}
-            className={`flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition ${
+            className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2 text-xs font-medium transition sm:px-3 ${
               activeTab === 'hints'
                 ? 'border-indigo-400 text-[#e6edf3]'
                 : 'border-transparent text-[#9aa6b2] hover:text-[#e6edf3]'
@@ -157,7 +157,7 @@ export function ConsolePanel({
         </div>
 
         {ev && !isRunning && !pipelinePreview && (
-          <span className="py-1 font-mono text-[10px] text-[#6e7b88]">
+          <span className="shrink-0 py-1 font-mono text-[10px] text-[#6e7b88]">
             {ev.totalDurationMs.toFixed(0)} ms
           </span>
         )}

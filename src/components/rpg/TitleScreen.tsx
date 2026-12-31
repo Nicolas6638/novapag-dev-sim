@@ -37,7 +37,7 @@ export function TitleScreen({
 
   return (
     <div
-      className="relative flex h-full min-h-screen w-full flex-col items-center justify-center overflow-hidden p-5 sm:p-8"
+      className="cp-safe-top cp-safe-bottom relative flex min-h-dvh w-full flex-col items-center justify-center overflow-y-auto p-3 sm:p-8"
       style={{
         background:
           'radial-gradient(circle at 50% 35%, #5e3852 0%, #4c2b44 45%, #302033 100%)',
@@ -57,20 +57,20 @@ export function TitleScreen({
       <div className="cp-panel cp-enter relative z-10 flex w-full max-w-2xl flex-col items-center overflow-hidden">
         {/* Deep berry copper-trimmed header banner */}
         <div
-          className="flex w-full items-center justify-center gap-2 border-b-[3px] border-[#38243a] bg-[#4c2b44] px-6 py-3 text-[#fff3cc]"
+          className="flex w-full items-center justify-center gap-2 border-b-[3px] border-[#38243a] bg-[#4c2b44] px-4 py-2.5 text-[#fff3cc] sm:px-6 sm:py-3"
           style={{
             boxShadow: 'inset 0 2px 0 #8b4860, inset 0 -2px 0 #302033',
           }}
         >
-          <TerminalSquare className="h-4 w-4 text-[#f6c580]" />
-          <span className="cp-label text-[11px]">
+          <TerminalSquare className="h-4 w-4 shrink-0 text-[#f6c580]" />
+          <span className="cp-label text-[10px] sm:text-[11px]">
             Cozy Pixel RPG • Engenharia Python
           </span>
         </div>
 
-        <div className="flex w-full flex-col items-center gap-3.5 px-6 py-5 sm:px-9">
+        <div className="flex w-full flex-col items-center gap-3.5 px-4 py-4 sm:px-9 sm:py-5">
           <div className="flex flex-col items-center gap-1.5 text-center">
-            <h1 className="cp-title text-2xl text-[#38243a] sm:text-3xl">
+            <h1 className="cp-title text-xl text-[#38243a] sm:text-3xl">
               NovaPag: <span className="text-[#ae4f43]">Código em Produção</span>
             </h1>
             <p className="max-w-lg text-xs leading-relaxed text-[#5c3a56] sm:text-sm">
@@ -81,10 +81,10 @@ export function TitleScreen({
           </div>
 
           {/* Squad crisp 24x24 pixel portrait lineup */}
-          <div className="cp-inset flex items-center gap-4 px-5 py-2.5">
+          <div className="cp-inset flex max-w-full flex-wrap items-center justify-center gap-2.5 px-3 py-2 sm:gap-4 sm:px-5 sm:py-2.5">
             {(['helena', 'rafael', 'camila', 'diego'] as const).map((p) => (
               <div key={p} className="flex flex-col items-center gap-1">
-                <PixelPortrait speaker={p} mood="happy" size={44} />
+                <PixelPortrait speaker={p} mood="happy" size={40} />
                 <span className="font-mono text-[10px] font-bold capitalize text-[#38243a]">
                   {p}
                 </span>

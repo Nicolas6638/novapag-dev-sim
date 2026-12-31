@@ -123,27 +123,37 @@ export function DialogueBox({
 
   return (
     <div
-      className="fixed inset-x-0 bottom-0 z-40 flex justify-center p-3 sm:p-5"
+      className="cp-safe-bottom fixed inset-x-0 bottom-0 z-40 flex justify-center p-2.5 sm:p-5"
       role="dialog"
       aria-label={`Diálogo com ${speakerName}`}
     >
-      <div className="cp-dialogue cp-enter relative w-full max-w-4xl p-4 sm:p-5">
-        <div className="flex items-start gap-4">
+      <div className="cp-dialogue cp-enter relative max-h-[58dvh] w-full max-w-4xl overflow-y-auto p-3 sm:p-5">
+        <div className="flex items-start gap-2.5 sm:gap-4">
           <div className="cp-inset shrink-0 p-1">
-            <PixelPortrait
-              speaker={current.speaker}
-              mood={current.mood}
-              avatarId={avatarId}
-              size={72}
-            />
+            <div className="hidden sm:block">
+              <PixelPortrait
+                speaker={current.speaker}
+                mood={current.mood}
+                avatarId={avatarId}
+                size={72}
+              />
+            </div>
+            <div className="sm:hidden">
+              <PixelPortrait
+                speaker={current.speaker}
+                mood={current.mood}
+                avatarId={avatarId}
+                size={46}
+              />
+            </div>
           </div>
 
-          <div className="min-w-0 flex-1 space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2 border-b-2 border-[#38243a]/30 pb-1.5">
-              <span className="cp-title text-base text-[#38243a]">
+          <div className="min-w-0 flex-1 space-y-2 sm:space-y-2.5">
+            <div className="flex flex-wrap items-center gap-1.5 border-b-2 border-[#38243a]/30 pb-1.5 sm:gap-2">
+              <span className="cp-title text-sm text-[#38243a] sm:text-base">
                 {speakerName}
               </span>
-              <span className="border-2 border-[#38243a] bg-[#4c2b44] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#f6c580]">
+              <span className="border-2 border-[#38243a] bg-[#4c2b44] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#f6c580] sm:px-2">
                 {speakerRole}
               </span>
               <span className="ml-auto font-mono text-xs font-bold text-[#5c3a56]">
@@ -153,7 +163,7 @@ export function DialogueBox({
 
             <p
               onClick={handleAdvance}
-              className="min-h-[44px] cursor-pointer text-[14px] font-medium leading-relaxed text-[#38243a]"
+              className="min-h-[40px] cursor-pointer text-[13px] font-medium leading-relaxed text-[#38243a] sm:min-h-[44px] sm:text-[14px]"
             >
               {fullText
                 .slice(0, revealed)

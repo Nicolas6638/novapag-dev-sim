@@ -135,7 +135,7 @@ describe('App RPG 2D integration flow', () => {
     expect(screen.getByRole('button', { name: /Lógica 1\/6/i })).toBeInTheDocument();
 
     // Tablet shows Chapter 0 lock banner and Sprint 1 ticket disabled
-    fireEvent.click(screen.getByRole('button', { name: /Tablet/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Tablet$/i }));
     expect(screen.getByText(/Capítulo 0 em andamento \(1\/6\)/i)).toBeInTheDocument();
     expect(screen.getByText('NP-101').closest('button')).toBeDisabled();
 
@@ -210,7 +210,7 @@ describe('App RPG 2D integration flow', () => {
   it('opens Tablet with Kanban board, strict Sprint 2 lock, and future roadmap tracks', async () => {
     await startCampaignToOffice('Lucas');
 
-    fireEvent.click(screen.getByRole('button', { name: /Tablet/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Tablet$/i }));
     expect(screen.getByRole('dialog', { name: /Tablet da NovaPag/i })).toBeInTheDocument();
     expect(screen.getByText('NP-101')).toBeInTheDocument();
 
@@ -242,7 +242,7 @@ describe('App RPG 2D integration flow', () => {
     );
 
     await startCampaignToOffice('Ana');
-    fireEvent.click(screen.getByRole('button', { name: /Tablet/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Tablet$/i }));
     fireEvent.click(screen.getByText('NP-101'));
 
     await waitFor(() => {
@@ -251,7 +251,7 @@ describe('App RPG 2D integration flow', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Abrir PR/i }));
     fireEvent.click(screen.getByRole('button', { name: /Voltar ao Escritório/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Tablet/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Tablet$/i }));
     fireEvent.click(screen.getByRole('button', { name: /Backup JSON/i }));
 
     const freshBackup = window.localStorage.getItem('novapag-dev-sim:state')!;
@@ -285,7 +285,7 @@ describe('App RPG 2D integration flow', () => {
   it('handles rejected runner.run() gracefully without crashing', async () => {
     mockRun.mockRejectedValueOnce(new Error('Falha no worker'));
     await startCampaignToOffice('Bia');
-    fireEvent.click(screen.getByRole('button', { name: /Tablet/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Tablet$/i }));
     fireEvent.click(screen.getByText('NP-101'));
 
     await waitFor(() => {

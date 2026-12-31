@@ -80,30 +80,37 @@ export function MissionTerminalModal({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex flex-col bg-[#302033]"
+      className="fixed inset-0 z-40 flex h-dvh flex-col bg-[#302033]"
       role="dialog"
       aria-modal="true"
       aria-label={`Terminal de missão ${ticket.id}`}
     >
       {/* Squad live reaction strip */}
-      <div className="cp-hud-bar flex items-center justify-between gap-3 px-4 py-2">
-        <div className="flex min-w-0 items-center gap-3">
-          <PixelPortrait speaker={reactionSpeaker} mood={reactionMood} size={40} />
-          <div className="min-w-0 text-xs font-medium leading-snug">
+      <div className="cp-hud-bar cp-safe-top flex shrink-0 items-center justify-between gap-2 px-3 py-1.5 sm:gap-3 sm:px-4 sm:py-2">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <div className="shrink-0">
+            <PixelPortrait speaker={reactionSpeaker} mood={reactionMood} size={34} />
+          </div>
+          <div className="min-w-0 text-[11px] font-medium leading-snug sm:text-xs">
             <span className="font-mono font-bold capitalize text-[#ae4f43]">
               {reactionSpeaker}
             </span>
             <span className="mx-1.5 text-[#8b4860]">•</span>
-            <span className="text-[#38243a]">{reactionText}</span>
+            <span className="line-clamp-2 text-[#38243a] sm:line-clamp-none">
+              {reactionText}
+            </span>
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="cp-btn inline-flex shrink-0 cursor-pointer items-center gap-1 px-3 py-1.5 font-mono text-xs font-bold"
+          aria-label="Voltar ao Escritório"
+          className="cp-btn inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 px-2.5 py-1.5 font-mono text-[11px] font-bold sm:px-3 sm:text-xs"
         >
           <X className="h-3.5 w-3.5" />
-          Voltar ao Escritório
+          <span>
+            Voltar<span className="hidden sm:inline"> ao Escritório</span>
+          </span>
         </button>
       </div>
 

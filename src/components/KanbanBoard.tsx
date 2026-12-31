@@ -100,7 +100,7 @@ export function KanbanBoard({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="cp-no-scrollbar flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0">
           {track.sprints.map((sprint) => {
             const unlocked = internshipUnlocked && isSprintUnlocked(sprint.number, progress);
             const isActive = viewedSprint === sprint.number;
@@ -113,7 +113,7 @@ export function KanbanBoard({
                 key={sprint.number}
                 type="button"
                 onClick={() => setViewedSprint(sprint.number)}
-                className={`flex cursor-pointer items-center gap-1.5 px-2.5 py-1.5 font-mono text-xs font-bold ${
+                className={`flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 font-mono text-xs font-bold ${
                   isActive ? 'cp-btn-primary' : 'cp-btn'
                 }`}
               >
@@ -197,7 +197,7 @@ export function KanbanBoard({
           return (
             <section
               key={col.id}
-              className="cp-inset flex min-h-[180px] flex-col"
+              className="cp-inset flex min-h-[84px] flex-col md:min-h-[180px]"
             >
               <header className="flex items-center justify-between border-b-2 border-[#38243a]/30 px-3 py-2">
                 <span className={`flex items-center gap-1.5 font-mono text-xs font-bold ${col.accent}`}>

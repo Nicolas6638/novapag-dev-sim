@@ -14,7 +14,7 @@ export function ChapterIntroOverlay({ chapter, onStart }: ChapterIntroOverlayPro
       aria-modal="true"
       aria-label={`${chapter.codeName}: ${chapter.title}`}
     >
-      <div className="cp-panel cp-enter w-full max-w-md overflow-hidden text-center">
+      <div className="cp-panel cp-enter max-h-[90dvh] w-full max-w-md overflow-y-auto text-center">
         <div
           className="border-b-[3px] border-[#38243a] bg-[#4c2b44] px-6 py-3"
           style={{

@@ -41,9 +41,16 @@
   body,
   #root {
     height: 100%;
+    min-height: 100dvh;
     font-family: var(--font-sans);
     background-color: var(--cp-night);
     color: var(--cp-ink);
+  }
+
+  html,
+  body {
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
   }
 
   code,
@@ -51,6 +58,23 @@
   .font-mono {
     font-family: var(--font-mono);
   }
+}
+
+.cp-safe-top {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+.cp-safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.cp-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.cp-no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .cp-title {

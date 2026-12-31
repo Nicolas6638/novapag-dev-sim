@@ -73,7 +73,7 @@ export function BackupModal({
       aria-modal="true"
       aria-label="Backup e reinício de carreira"
     >
-      <div className="cp-panel cp-enter w-full max-w-lg overflow-hidden">
+      <div className="cp-panel cp-enter max-h-[90dvh] w-full max-w-lg overflow-y-auto">
         <header
           className="flex items-center justify-between border-b-[3px] border-[#38243a] bg-[#e8bc8f] px-5 py-3.5"
           style={{

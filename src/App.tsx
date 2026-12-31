@@ -869,7 +869,7 @@ export default function App() {
 
   if (!state.rpg.started) {
     return (
-      <div className="flex h-full min-h-screen flex-col bg-[#302033] text-[#38243a]">
+      <div className="flex min-h-dvh flex-col bg-[#302033] text-[#38243a]">
         {warningBanner}
         <TitleScreen
           hasSavedProgress={hasSavedProgress}
@@ -908,7 +908,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-full min-h-screen flex-col bg-[#302033] text-[#38243a]">
+    <div className="flex h-dvh min-h-dvh flex-col overflow-hidden bg-[#302033] text-[#38243a]">
       <GameHud
         chapterNumber={inLogicChapter ? 0 : progress.currentSprint}
         chapterTitle={inLogicChapter ? LOGIC_CHAPTER_CONFIG.title : chapterConfig.title}

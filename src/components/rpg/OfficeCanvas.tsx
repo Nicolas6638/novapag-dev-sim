@@ -1,4 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Hand,
+  Tablet,
+} from 'lucide-react';
 import type { PersonaId } from '../../types/domain';
 import type { AvatarId, StationId } from '../../types/rpg';
 import {
@@ -26,6 +34,7 @@ import {
   type OfficeWorldSignals,
 } from '../../rpg/pixelSprites';
 import { playSfx } from '../../rpg/soundEngine';
+import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 
 export interface FastTravelRequest {
   seq: number;
@@ -90,6 +99,8 @@ export function OfficeCanvas({
   const stepSoundCooldownRef = useRef(0);
   const clickMarkRef = useRef<ClickMarkState | null>(null);
   const npcSimRef = useRef(createNpcSimulation(2026));
+  const nearbyTargetRef = useRef<NearbyInteractable | null>(null);
+  const isCoarsePointer = useCoarsePointer();
   const [nearbyLabel, setNearbyLabel] = useState<string | null>(null);
 
   const propsRef = useRef({
@@ -342,6 +353,7 @@ export function OfficeCanvas({
       const nearby = p.disabled
         ? null
         : findNearbyInteractable(posRef.current.x, posRef.current.y, liveNpcs);
+      nearbyTargetRef.current = nearby;
       setNearbyLabel((prev) => {
         const next = nearby?.label ?? null;
         return prev === next ? prev : next;
@@ -440,9 +452,34 @@ export function OfficeCanvas({
     }
   };
 
+  const pressVirtualKey = (key: string) => {
+    if (disabled) return;
+    keysRef.current.add(key);
+    pathRef.current = [];
+    pendingInteractRef.current = null;
+  };
+
+  const releaseVirtualKey = (key: string) => {
+    keysRef.current.delete(key);
+  };
+
+  const triggerNearbyInteract = () => {
+    if (disabled) return;
+    const liveNpcs = getLiveNpcPositions(npcSimRef.current);
+    const target =
+      nearbyTargetRef.current ??
+      findNearbyInteractable(posRef.current.x, posRef.current.y, liveNpcs);
+    if (target) {
+      onInteract(target);
+    }
+  };
+
+  const dpadBtnClass =
+    'cp-btn inline-flex h-[42px] w-[42px] cursor-pointer touch-none select-none items-center justify-center p-0 disabled:opacity-45';
+
   return (
     <div
-      className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-3 sm:p-4"
+      className="cp-safe-bottom relative flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 overflow-hidden p-2 sm:p-4"
       style={{
         background:
           'radial-gradient(circle at 50% 42%, #4c2b44 0%, #302033 70%, #211524 100%)',
@@ -451,7 +488,7 @@ export function OfficeCanvas({
       <div className="relative flex w-full max-w-[1060px] flex-col items-center justify-center">
         {/* Crisp Cozy Pixel display bezel */}
         <div
-          className="relative w-full p-[6px]"
+          className="relative w-full p-[4px] sm:p-[6px]"
           style={{
             backgroundColor: '#694555',
             border: '4px solid #38243a',
@@ -465,17 +502,17 @@ export function OfficeCanvas({
             height={LOGICAL_HEIGHT}
             onClick={handleCanvasClick}
             style={{ imageRendering: 'pixelated' }}
-            className="block h-auto max-h-[calc(100vh-124px)] w-full cursor-pointer border-2 border-[#38243a] bg-[#4c2b44]"
+            className="block h-auto max-h-[calc(100dvh-290px)] w-full cursor-pointer touch-manipulation border-2 border-[#38243a] bg-[#4c2b44] sm:max-h-[calc(100dvh-240px)] lg:max-h-[calc(100dvh-124px)]"
             aria-label="Mapa 2D do escritório da NovaPag"
           />
 
           {floatingToast && (
-            <div className="cp-pop pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 border-2 border-[#38243a] bg-[#35614e] px-4 py-1.5 font-mono text-xs font-bold tracking-wide text-[#fff3cc] shadow-[3px_3px_0_#38243a]">
+            <div className="cp-pop pointer-events-none absolute top-3 left-1/2 max-w-[92%] -translate-x-1/2 truncate border-2 border-[#38243a] bg-[#35614e] px-3 py-1 font-mono text-[11px] font-bold tracking-wide text-[#fff3cc] shadow-[3px_3px_0_#38243a] sm:top-4 sm:px-4 sm:py-1.5 sm:text-xs">
               {floatingToast}
             </div>
           )}
 
-          <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap items-center gap-2 border-2 border-[#38243a] bg-[#f9ce9e]/95 px-3 py-1 font-mono text-[11px] font-bold text-[#38243a] shadow-[3px_3px_0_#38243a]">
+          <div className="pointer-events-none absolute bottom-3 left-3 hidden flex-wrap items-center gap-2 border-2 border-[#38243a] bg-[#f9ce9e]/95 px-3 py-1 font-mono text-[11px] font-bold text-[#38243a] shadow-[3px_3px_0_#38243a] md:flex">
             <span>WASD / Setas ou clique</span>
             <span className="text-[#8b4860]">•</span>
             <span>E / Clique: interagir</span>
@@ -488,6 +525,104 @@ export function OfficeCanvas({
               </>
             )}
           </div>
+        </div>
+      </div>
+
+      {/* Hybrid Touch Control Dock (shown on mobile, portrait tablets, and coarse-pointer devices) */}
+      <div
+        aria-label="Controles táteis do escritório"
+        className={`w-full max-w-[560px] shrink-0 items-center justify-between gap-3 border-2 border-[#38243a] bg-[#f9ce9e]/95 px-3 py-2 shadow-[4px_4px_0_#211524] ${
+          isCoarsePointer ? 'flex' : 'flex lg:hidden'
+        }`}
+      >
+        <div className="grid grid-cols-3 gap-1">
+          <div />
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label="Mover para cima"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              pressVirtualKey('arrowup');
+            }}
+            onPointerUp={() => releaseVirtualKey('arrowup')}
+            onPointerLeave={() => releaseVirtualKey('arrowup')}
+            onPointerCancel={() => releaseVirtualKey('arrowup')}
+            className={dpadBtnClass}
+          >
+            <ArrowUp className="h-5 w-5" />
+          </button>
+          <div />
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label="Mover para esquerda"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              pressVirtualKey('arrowleft');
+            }}
+            onPointerUp={() => releaseVirtualKey('arrowleft')}
+            onPointerLeave={() => releaseVirtualKey('arrowleft')}
+            onPointerCancel={() => releaseVirtualKey('arrowleft')}
+            className={dpadBtnClass}
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label="Mover para baixo"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              pressVirtualKey('arrowdown');
+            }}
+            onPointerUp={() => releaseVirtualKey('arrowdown')}
+            onPointerLeave={() => releaseVirtualKey('arrowdown')}
+            onPointerCancel={() => releaseVirtualKey('arrowdown')}
+            className={dpadBtnClass}
+          >
+            <ArrowDown className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label="Mover para direita"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              pressVirtualKey('arrowright');
+            }}
+            onPointerUp={() => releaseVirtualKey('arrowright')}
+            onPointerLeave={() => releaseVirtualKey('arrowright')}
+            onPointerCancel={() => releaseVirtualKey('arrowright')}
+            className={dpadBtnClass}
+          >
+            <ArrowRight className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="flex flex-col items-end gap-1.5">
+          <button
+            type="button"
+            disabled={disabled || !nearbyLabel}
+            onClick={triggerNearbyInteract}
+            className={`inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 px-3.5 py-2 font-mono text-xs font-bold ${
+              nearbyLabel && !disabled ? 'cp-btn-primary' : 'cp-btn'
+            }`}
+          >
+            <Hand className="h-4 w-4 shrink-0" />
+            <span className="max-w-[140px] truncate">
+              {nearbyLabel ? `Interagir: ${nearbyLabel}` : 'Interagir'}
+            </span>
+          </button>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onOpenTablet}
+            className="cp-btn inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 px-3 py-1 font-mono text-[11px] font-bold"
+          >
+            <Tablet className="h-3.5 w-3.5 text-[#6b3e5c]" />
+            Abrir Tablet
+          </button>
         </div>
       </div>
     </div>

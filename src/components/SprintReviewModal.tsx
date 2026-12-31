@@ -33,7 +33,7 @@ export function SprintReviewModal({
       aria-modal="true"
       aria-label={`Sprint Review ${sprint.number}`}
     >
-      <div className="cp-panel cp-enter w-full max-w-lg overflow-hidden">
+      <div className="cp-panel cp-enter max-h-[90dvh] w-full max-w-lg overflow-y-auto">
         <div
           className="border-b-[3px] border-[#38243a] bg-[#35614e] p-6 text-center text-[#fff3cc]"
           style={{

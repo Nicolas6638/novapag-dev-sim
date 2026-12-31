@@ -61,10 +61,15 @@ function makeMemoryStorage(initial: Record<string, string> = {}): Storage {
 }
 
 describe('persistence', () => {
-  it('round-trips exported JSON cleanly with schemaVersion 2', () => {
+  it('round-trips exported JSON cleanly with schemaVersion 2 including logic state', () => {
     const reducer = createGameReducer(mockTrack);
     let state = createInitialState(mockTrack);
     state = reducer(state, { type: 'START_NEW_CAMPAIGN', playerName: 'Ana', avatarId: 'dev_violet' });
+    state = reducer(state, { type: 'MARK_LOGIC_INTRO_SEEN' });
+    state = reducer(state, { type: 'SOLVE_LOGIC_REASONING', phaseId: 'L0-1' });
+    state = reducer(state, { type: 'COMPLETE_LOGIC_PHASE', phaseId: 'L0-1' });
+    state = reducer(state, { type: 'UPDATE_LOGIC_DRAFT', phaseId: 'L0-2', code: '# rascunho\n' });
+    state = reducer(state, { type: 'SKIP_LOGIC_ACADEMY' });
     state = reducer(state, { type: 'OPEN_TICKET', ticketId: 'NP-101' });
     state = reducer(state, { type: 'UPDATE_DRAFT', ticketId: 'NP-101', code: 'def f(): return 42\n' });
 
@@ -75,11 +80,16 @@ describe('persistence', () => {
       expect(parsed.state.schemaVersion).toBe(2);
       expect(parsed.state.rpg.playerName).toBe('Ana');
       expect(parsed.state.rpg.avatarId).toBe('dev_violet');
+      expect(parsed.state.logic.introSeen).toBe(true);
+      expect(parsed.state.logic.skippedToInternship).toBe(true);
+      expect(parsed.state.logic.reasoningSolvedIds).toEqual(['L0-1']);
+      expect(parsed.state.logic.completedPhaseIds).toEqual(['L0-1']);
+      expect(parsed.state.logic.drafts['L0-2']).toBe('# rascunho\n');
       expect(parsed.state.tracks.python.ticketProgress['NP-101'].draftCode).toBe('def f(): return 42\n');
     }
   });
 
-  it('migrates schemaVersion 1 backups cleanly into schemaVersion 2 preserving drafts and shipped status', () => {
+  it('migrates schemaVersion 1 backups cleanly into schemaVersion 2 preserving drafts and unlocking internship', () => {
     const v1 = {
       schemaVersion: 1,
       activeTrackId: 'python',
@@ -114,7 +124,32 @@ describe('persistence', () => {
       expect(res.state.rpg.acceptedTicketIds).toContain('NP-101');
       expect(res.state.rpg.seenMissionOutros).toContain('NP-101');
       expect(res.state.rpg.seenChapterIntros).toContain(1);
+      expect(res.state.logic.introSeen).toBe(true);
+      expect(res.state.logic.skippedToInternship).toBe(true);
       expect(res.state.tracks.python.ticketProgress['NP-101'].draftCode).toBe('def f(): return 7\n');
+    }
+  });
+
+  it('migrates empty v2 save without logic field keeping Chapter 0 active, while active v2 save skips to internship', () => {
+    const emptyV2 = structuredClone(createInitialState(mockTrack)) as unknown as Record<string, unknown>;
+    delete emptyV2.logic;
+    const emptyRes = importStateJson(JSON.stringify(emptyV2), mockTrack);
+    expect(emptyRes.ok).toBe(true);
+    if (emptyRes.ok) {
+      expect(emptyRes.state.logic.skippedToInternship).toBe(false);
+      expect(emptyRes.state.logic.introSeen).toBe(false);
+    }
+
+    const activeV2 = createInitialState(mockTrack);
+    activeV2.rpg.started = true;
+    activeV2.rpg.seenChapterIntros = [1];
+    const activeRaw = structuredClone(activeV2) as unknown as Record<string, unknown>;
+    delete activeRaw.logic;
+    const activeRes = importStateJson(JSON.stringify(activeRaw), mockTrack);
+    expect(activeRes.ok).toBe(true);
+    if (activeRes.ok) {
+      expect(activeRes.state.logic.skippedToInternship).toBe(true);
+      expect(activeRes.state.logic.introSeen).toBe(true);
     }
   });
 
@@ -146,7 +181,7 @@ describe('persistence', () => {
     expect(loaded.state.tracks.python.currentSprint).toBe(1);
   });
 
-  it('rejects malformed status, out-of-range hintsUsed, bad sprint arrays, invalid lastEvaluation, and corrupted rpg fields', () => {
+  it('rejects malformed status, out-of-range hintsUsed, bad sprint arrays, invalid lastEvaluation, corrupted rpg fields, and corrupted logic fields', () => {
     const base = createInitialState(mockTrack);
 
     const badStatus = structuredClone(base);
@@ -175,5 +210,13 @@ describe('persistence', () => {
     const badAvatar = structuredClone(base);
     (badAvatar.rpg as unknown as { avatarId: string }).avatarId = 'hacker';
     expect(importStateJson(JSON.stringify(badAvatar), mockTrack).ok).toBe(false);
+
+    const badLogicHints = structuredClone(base);
+    badLogicHints.logic.hintsUsed['L0-1'] = 5;
+    expect(importStateJson(JSON.stringify(badLogicHints), mockTrack).ok).toBe(false);
+
+    const badLogicField = structuredClone(base);
+    (badLogicField.logic as unknown as { introSeen: string }).introSeen = 'sim';
+    expect(importStateJson(JSON.stringify(badLogicField), mockTrack).ok).toBe(false);
   });
 });

@@ -19,7 +19,7 @@ export type TicketType =
   | 'performance'
   | 'incident';
 
-export type RankTier = 'Estagiário' | 'Júnior' | 'Pleno' | 'Sênior';
+export type RankTier = 'Trainee' | 'Estagiário' | 'Júnior' | 'Pleno' | 'Sênior';
 
 export type ColumnStatus =
   | 'backlog'
@@ -211,7 +211,8 @@ export interface TrackProgressState {
 }
 
 import type { AvatarId, RpgProgressState } from './rpg';
-export type { AvatarId, RpgProgressState };
+import type { LogicProgressState } from './logic';
+export type { AvatarId, RpgProgressState, LogicProgressState };
 
 export interface GameState {
   schemaVersion: 2;
@@ -221,6 +222,7 @@ export interface GameState {
   selectedTicketId: string | null;
   tracks: Record<TrackId, TrackProgressState>;
   rpg: RpgProgressState;
+  logic: LogicProgressState;
   pendingSprintReview: (1 | 2 | 3 | 4) | null;
   lastSavedAt: string;
 }

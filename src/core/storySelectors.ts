@@ -1,4 +1,5 @@
 import type {
+  LogicProgressState,
   PersonaId,
   TicketDefinition,
   TrackDefinition,
@@ -10,10 +11,23 @@ import type {
   RpgProgressState,
 } from '../types/rpg';
 import { getActiveIncident, isTicketUnlocked } from './progressSelectors';
+import {
+  getLogicStats,
+  getNextLogicPhase,
+  isInternshipUnlocked,
+} from './logicSelectors';
 import { CHAPTER_CONFIGS, MISSION_STORIES } from '../data/rpg/storyData';
+import { LOGIC_CHAPTER_CONFIG } from '../data/logic/logicPhases';
 
 export type StoryStep =
   | { kind: 'title' }
+  | { kind: 'logic_intro'; chapter: ChapterConfig }
+  | {
+      kind: 'logic_training';
+      nextPhaseId: string;
+      completedCount: number;
+      totalCount: number;
+    }
   | { kind: 'chapter_intro'; chapter: ChapterConfig }
   | { kind: 'mission_outro'; ticket: TicketDefinition; story: MissionStoryConfig }
   | { kind: 'chapter_promotion'; sprintNumber: 1 | 2 | 3 | 4 }
@@ -38,9 +52,27 @@ export function getActiveStoryStep(
   progress: TrackProgressState,
   rpg: RpgProgressState,
   pendingSprintReview: (1 | 2 | 3 | 4) | null,
+  logic: LogicProgressState,
 ): StoryStep {
   if (!rpg.started) {
     return { kind: 'title' };
+  }
+
+  if (!isInternshipUnlocked(logic)) {
+    if (!logic.introSeen) {
+      return {
+        kind: 'logic_intro',
+        chapter: LOGIC_CHAPTER_CONFIG,
+      };
+    }
+    const nextPhase = getNextLogicPhase(logic);
+    const stats = getLogicStats(logic);
+    return {
+      kind: 'logic_training',
+      nextPhaseId: nextPhase.id,
+      completedCount: stats.completedCount,
+      totalCount: stats.totalCount,
+    };
   }
 
   for (const ticket of track.tickets) {

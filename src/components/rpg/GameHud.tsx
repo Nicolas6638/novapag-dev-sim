@@ -1,5 +1,6 @@
 import {
   Activity,
+  Brain,
   HeartHandshake,
   Home,
   Loader2,
@@ -14,12 +15,14 @@ import type { RankTier } from '../../types/domain';
 import type { EngineStatus } from '../../runtime/pythonRunner';
 
 export interface GameHudProps {
-  chapterNumber: 1 | 2 | 3 | 4;
+  chapterNumber: 0 | 1 | 2 | 3 | 4;
   chapterTitle: string;
   playerName: string;
   rank: RankTier;
   totalXp: number;
   maxXp: number;
+  logicCompleted: number;
+  logicTotal: number;
   productionHealth: number;
   squadTrust: number;
   objectiveLabel: string;
@@ -29,6 +32,7 @@ export interface GameHudProps {
   engineStatus: EngineStatus;
   engineErrorMessage?: string;
   onFastTravel: () => void;
+  onOpenLogicAcademy: () => void;
   onToggleMute: () => void;
   onOpenTablet: () => void;
   onReturnTitle: () => void;
@@ -42,6 +46,8 @@ export function GameHud({
   rank,
   totalXp,
   maxXp,
+  logicCompleted,
+  logicTotal,
   productionHealth,
   squadTrust,
   objectiveLabel,
@@ -51,18 +57,24 @@ export function GameHud({
   engineStatus,
   engineErrorMessage,
   onFastTravel,
+  onOpenLogicAcademy,
   onToggleMute,
   onOpenTablet,
   onReturnTitle,
   onRetryEngine,
 }: GameHudProps) {
   const xpPercent = Math.min(100, Math.round((totalXp / Math.max(1, maxXp)) * 100));
+  const logicPercent = Math.min(
+    100,
+    Math.round((logicCompleted / Math.max(1, logicTotal)) * 100),
+  );
+  const logicDone = logicCompleted >= logicTotal && logicTotal > 0;
   const isAlert = productionHealth < 100;
 
   return (
     <header className="cp-hud-bar relative z-20 flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
       {/* Chapter & Player */}
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2.5">
         <div className="flex flex-col">
           <div className="flex items-center gap-1.5">
             <span className="border-2 border-[#38243a] bg-[#4c2b44] px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-[#f6c580]">
@@ -92,6 +104,35 @@ export function GameHud({
             </div>
           </div>
         </div>
+
+        {/* Persistent Barra de Lógica */}
+        <button
+          type="button"
+          onClick={onOpenLogicAcademy}
+          title="Abrir Academia de Lógica de Programação"
+          className={`flex cursor-pointer items-center gap-1.5 px-2.5 py-1 font-mono text-[10px] font-bold ${
+            logicDone
+              ? 'cp-btn-success'
+              : chapterNumber === 0
+                ? 'cp-btn-primary'
+                : 'cp-btn'
+          }`}
+        >
+          <Brain className="h-3.5 w-3.5 shrink-0" />
+          <div className="flex flex-col items-start">
+            <span className="leading-none">
+              Lógica {logicCompleted}/{logicTotal}
+            </span>
+            <div className="mt-1 h-1.5 w-14 border border-[#38243a] bg-[#302033]">
+              <div
+                className={`h-full transition-all duration-300 ${
+                  logicDone ? 'bg-[#cfe3d4]' : 'bg-[#f6c580]'
+                }`}
+                style={{ width: `${logicPercent}%` }}
+              />
+            </div>
+          </div>
+        </button>
       </div>
 
       {/* Objective + Fast Travel */}

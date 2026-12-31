@@ -100,7 +100,7 @@ describe('stateReducer & progressSelectors', () => {
   it('opens Sprint 1 ticket, transitions todo -> in_progress, and caps hints at 3', () => {
     const track = makeMockTrack();
     const reducer = createGameReducer(track);
-    let state = createInitialState(track);
+    let state = reducer(createInitialState(track), { type: 'SKIP_LOGIC_ACADEMY' });
 
     state = reducer(state, { type: 'OPEN_TICKET', ticketId: 'NP-101' });
     expect(state.selectedTicketId).toBe('NP-101');
@@ -117,7 +117,7 @@ describe('stateReducer & progressSelectors', () => {
   it('rejects MERGE_AND_DEPLOY when PR is not approved or evaluation is local', () => {
     const track = makeMockTrack();
     const reducer = createGameReducer(track);
-    let state = createInitialState(track);
+    let state = reducer(createInitialState(track), { type: 'SKIP_LOGIC_ACADEMY' });
 
     state = reducer(state, { type: 'OPEN_TICKET', ticketId: 'NP-101' });
     state = reducer(state, { type: 'RECORD_EVALUATION', ticketId: 'NP-101', evaluation: makeEval('local', false, false) });
@@ -135,7 +135,7 @@ describe('stateReducer & progressSelectors', () => {
   it('unlocks P0 incident only after 3 tickets, strictly gates Sprint 2, and prevents double XP on clean-code re-merge', () => {
     const track = makeMockTrack();
     const reducer = createGameReducer(track);
-    let state = createInitialState(track);
+    let state = reducer(createInitialState(track), { type: 'SKIP_LOGIC_ACADEMY' });
 
     // Initially incident locked in backlog
     expect(state.tracks.python.ticketProgress['NP-105'].status).toBe('backlog');
@@ -210,6 +210,9 @@ describe('stateReducer & progressSelectors', () => {
     expect(state.rpg.playerName).toBe('Lucas');
     expect(state.rpg.avatarId).toBe('dev_emerald');
     expect(state.activeView).toBe('rpg');
+
+    // Unlock internship after skipping Chapter 0 warm-up
+    state = reducer(state, { type: 'SKIP_LOGIC_ACADEMY' });
 
     // Locked sprint/incident mission cannot be accepted
     const unchanged = reducer(state, { type: 'ACCEPT_STORY_MISSION', ticketId: 'NP-201' });

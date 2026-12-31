@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "verify:tickets": "tsx verification/dump_tickets.ts | PYTHONDONTWRITEBYTECODE=1 python3 verification/verify_tickets.py",
+    "verify:logic": "tsx verification/dump_logic.ts | PYTHONDONTWRITEBYTECODE=1 python3 verification/verify_logic.py",
     "verify:evaluator": "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest verification/test_evaluator.py -v"
   },
   "dependencies": {

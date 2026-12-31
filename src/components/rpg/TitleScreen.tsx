@@ -75,7 +75,7 @@ export function TitleScreen({
             </h1>
             <p className="max-w-lg text-xs leading-relaxed text-[#5c3a56] sm:text-sm">
               Explore um escritório vivo em pixel art, converse com a squad autônoma, resolva incidentes P0 na Sala de Servidores e evolua de{' '}
-              <strong className="text-[#38243a]">Estagiário</strong> a{' '}
+              <strong className="text-[#38243a]">Trainee (Lógica)</strong> a{' '}
               <strong className="text-[#38243a]">Sênior</strong> escrevendo Python real no navegador.
             </p>
           </div>
@@ -190,7 +190,7 @@ export function TitleScreen({
               Backup JSON
             </button>
             <span className="font-mono text-[11px] text-[#5c3a56]">
-              18 missões Python • Pyodide real no navegador
+              6 fases de Lógica + 18 missões Python • Pyodide real no navegador
             </span>
           </div>
         </div>

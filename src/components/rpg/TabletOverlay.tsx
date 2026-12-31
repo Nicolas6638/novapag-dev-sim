@@ -1,17 +1,20 @@
 import { useState } from 'react';
 import {
   Award,
+  Brain,
   DatabaseBackup,
   KanbanSquare,
   MessageSquare,
   X,
 } from 'lucide-react';
 import type {
+  LogicProgressState,
   TrackDefinition,
   TrackProgressState,
   TrackRoadmapItem,
 } from '../../types/domain';
 import type { ChatMessage } from '../../core/squadMessages';
+import { getLogicStats } from '../../core/logicSelectors';
 import { KanbanBoard } from '../KanbanBoard';
 import { SquadChat } from '../SquadChat';
 import { CareerAndTracks } from '../CareerAndTracks';
@@ -22,6 +25,7 @@ export interface TabletOverlayProps {
   open: boolean;
   track: TrackDefinition;
   progress: TrackProgressState;
+  logic: LogicProgressState;
   roadmap: TrackRoadmapItem[];
   messages: ChatMessage[];
   activeChannelId: string;
@@ -30,6 +34,7 @@ export interface TabletOverlayProps {
   onSelectChannel: (channelId: string) => void;
   onDismissDaily: () => void;
   onOpenTicket: (ticketId: string) => void;
+  onOpenLogicAcademy: () => void;
   onOpenBackup: () => void;
 }
 
@@ -37,6 +42,7 @@ export function TabletOverlay({
   open,
   track,
   progress,
+  logic,
   roadmap,
   messages,
   activeChannelId,
@@ -45,11 +51,18 @@ export function TabletOverlay({
   onSelectChannel,
   onDismissDaily,
   onOpenTicket,
+  onOpenLogicAcademy,
   onOpenBackup,
 }: TabletOverlayProps) {
   const [tab, setTab] = useState<TabletTab>('board');
 
   if (!open) return null;
+
+  const logicStats = getLogicStats(logic);
+  const openLogic = () => {
+    onClose();
+    onOpenLogicAcademy();
+  };
 
   return (
     <div
@@ -101,7 +114,15 @@ export function TabletOverlay({
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={openLogic}
+              className="cp-btn inline-flex cursor-pointer items-center gap-1.5 px-2.5 py-1.5 font-mono text-xs font-bold"
+            >
+              <Brain className="h-3.5 w-3.5 text-[#ae4f43]" />
+              Lógica {logicStats.completedCount}/{logicStats.totalCount}
+            </button>
             <button
               type="button"
               onClick={onOpenBackup}
@@ -127,6 +148,8 @@ export function TabletOverlay({
             <KanbanBoard
               track={track}
               progress={progress}
+              logic={logic}
+              onOpenLogicAcademy={openLogic}
               onOpenTicket={(id) => {
                 onClose();
                 onOpenTicket(id);
@@ -151,7 +174,9 @@ export function TabletOverlay({
             <CareerAndTracks
               track={track}
               progress={progress}
+              logic={logic}
               roadmap={roadmap}
+              onOpenLogicAcademy={openLogic}
             />
           )}
         </div>

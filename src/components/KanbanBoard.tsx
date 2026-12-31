@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  Brain,
   CheckCircle2,
   Lock,
   Sparkles,
@@ -9,6 +10,7 @@ import {
 } from 'lucide-react';
 import type {
   ColumnStatus,
+  LogicProgressState,
   TicketType,
   TrackDefinition,
   TrackProgressState,
@@ -18,11 +20,14 @@ import {
   isSprintUnlocked,
   isTicketUnlocked,
 } from '../core/progressSelectors';
+import { getLogicStats, isInternshipUnlocked } from '../core/logicSelectors';
 
 export interface KanbanBoardProps {
   track: TrackDefinition;
   progress: TrackProgressState;
+  logic: LogicProgressState;
   onOpenTicket: (ticketId: string) => void;
+  onOpenLogicAcademy: () => void;
 }
 
 const COLUMNS: { id: ColumnStatus; label: string; accent: string; pin: string }[] = [
@@ -56,7 +61,13 @@ const TYPE_META: Record<TicketType, { label: string; classes: string }> = {
   },
 };
 
-export function KanbanBoard({ track, progress, onOpenTicket }: KanbanBoardProps) {
+export function KanbanBoard({
+  track,
+  progress,
+  logic,
+  onOpenTicket,
+  onOpenLogicAcademy,
+}: KanbanBoardProps) {
   const [viewedSprint, setViewedSprint] = useState<1 | 2 | 3 | 4>(progress.currentSprint);
   useEffect(() => {
     setViewedSprint(progress.currentSprint);
@@ -64,6 +75,8 @@ export function KanbanBoard({ track, progress, onOpenTicket }: KanbanBoardProps)
   const sprintTickets = track.tickets.filter((t) => t.sprintNumber === viewedSprint);
   const sprintDef = track.sprints.find((s) => s.number === viewedSprint);
   const sprintUnlocked = isSprintUnlocked(viewedSprint, progress);
+  const internshipUnlocked = isInternshipUnlocked(logic);
+  const logicStats = getLogicStats(logic);
   const activeIncident = getActiveIncident(track, progress);
 
   const completedInSprint = sprintTickets.filter(
@@ -79,13 +92,17 @@ export function KanbanBoard({ track, progress, onOpenTicket }: KanbanBoardProps)
           </h1>
           <p className="mt-0.5 font-mono text-xs font-bold text-[#5c3a56]">
             {completedInSprint}/{sprintTickets.length} tickets em produção
-            {!sprintUnlocked && ' • Sprint bloqueada (trava rígida)'}
+            {!internshipUnlocked
+              ? ` • Aguardando Cap. 0 (${logicStats.completedCount}/${logicStats.totalCount})`
+              : !sprintUnlocked
+                ? ' • Sprint bloqueada (trava rígida)'
+                : ''}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
           {track.sprints.map((sprint) => {
-            const unlocked = isSprintUnlocked(sprint.number, progress);
+            const unlocked = internshipUnlocked && isSprintUnlocked(sprint.number, progress);
             const isActive = viewedSprint === sprint.number;
             const done = track.tickets
               .filter((t) => t.sprintNumber === sprint.number)
@@ -114,7 +131,29 @@ export function KanbanBoard({ track, progress, onOpenTicket }: KanbanBoardProps)
         </div>
       </div>
 
-      {!sprintUnlocked && (
+      {!internshipUnlocked && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-2 border-[#38243a] bg-[#f6c580] px-4 py-3 text-xs font-medium text-[#38243a] shadow-[3px_3px_0_#38243a]">
+          <div className="flex items-start gap-2.5">
+            <Brain className="mt-0.5 h-4 w-4 shrink-0 text-[#ae4f43]" />
+            <div>
+              <span className="font-mono font-bold">
+                Capítulo 0 em andamento ({logicStats.completedCount}/{logicStats.totalCount}):
+              </span>{' '}
+              conclua a Academia de Lógica para liberar os PRs da Sprint 1 (ou clique em Pular para Estagiário dentro dela).
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenLogicAcademy}
+            className="cp-btn-primary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 font-mono text-xs font-bold"
+          >
+            <Brain className="h-3.5 w-3.5" />
+            Ir para Academia de Lógica
+          </button>
+        </div>
+      )}
+
+      {internshipUnlocked && !sprintUnlocked && (
         <div className="flex items-start gap-2.5 border-2 border-[#38243a] bg-[#f6c580] px-3.5 py-2.5 text-xs font-medium text-[#38243a] shadow-[3px_3px_0_#38243a]">
           <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#ae4f43]" />
           <div>
@@ -125,7 +164,7 @@ export function KanbanBoard({ track, progress, onOpenTicket }: KanbanBoardProps)
         </div>
       )}
 
-      {activeIncident && viewedSprint === progress.currentSprint && (
+      {internshipUnlocked && activeIncident && viewedSprint === progress.currentSprint && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-2 border-[#38243a] bg-[#e3a3ab] px-4 py-3 shadow-[3px_3px_0_#38243a]">
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#9b3546]" />
@@ -181,7 +220,9 @@ export function KanbanBoard({ track, progress, onOpenTicket }: KanbanBoardProps)
                 ) : (
                   cards.map((ticket) => {
                     const tp = progress.ticketProgress[ticket.id];
-                    const unlocked = isTicketUnlocked(ticket, progress, sprintTickets);
+                    const unlocked =
+                      internshipUnlocked &&
+                      isTicketUnlocked(ticket, progress, sprintTickets);
                     const typeInfo = TYPE_META[ticket.type];
 
                     return (

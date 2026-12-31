@@ -39,30 +39,48 @@ describe('storyData & storySelectors', () => {
     expect(choicesCount).toBe(8);
   });
 
-  it('follows priority: title -> chapter_intro -> talk_to_npc -> use_station -> mission_outro -> P0 -> promotion -> complete', () => {
+  it('follows priority: title -> logic_intro -> logic_training -> chapter_intro -> talk_to_npc -> use_station -> mission_outro -> P0 -> promotion -> complete', () => {
     const reducer = createGameReducer(pythonTrack);
     let state = createInitialState(pythonTrack);
 
-    expect(getActiveStoryStep(pythonTrack, state.tracks.python, state.rpg, state.pendingSprintReview).kind).toBe('title');
+    expect(
+      getActiveStoryStep(pythonTrack, state.tracks.python, state.rpg, state.pendingSprintReview, state.logic).kind,
+    ).toBe('title');
 
     state = reducer(state, { type: 'START_NEW_CAMPAIGN', playerName: 'Dev', avatarId: 'dev_cyan' });
-    const intro = getActiveStoryStep(pythonTrack, state.tracks.python, state.rpg, state.pendingSprintReview);
+    const logicIntro = getActiveStoryStep(pythonTrack, state.tracks.python, state.rpg, state.pendingSprintReview, state.logic);
+    expect(logicIntro.kind).toBe('logic_intro');
+    if (logicIntro.kind === 'logic_intro') {
+      expect(logicIntro.chapter.number).toBe(0);
+    }
+
+    state = reducer(state, { type: 'MARK_LOGIC_INTRO_SEEN' });
+    const training = getActiveStoryStep(pythonTrack, state.tracks.python, state.rpg, state.pendingSprintReview, state.logic);
+    expect(training.kind).toBe('logic_training');
+    if (training.kind === 'logic_training') {
+      expect(training.nextPhaseId).toBe('L0-1');
+      expect(training.completedCount).toBe(0);
+      expect(training.totalCount).toBe(6);
+    }
+
+    state = reducer(state, { type: 'SKIP_LOGIC_ACADEMY' });
+    const intro = getActiveStoryStep(pythonTrack, state.tracks.python, state.rpg, state.pendingSprintReview, state.logic);
     expect(intro.kind).toBe('chapter_intro');
 
     state = reducer(state, { type: 'MARK_CHAPTER_INTRO_SEEN', chapter: 1 });
-    const talk = getActiveStoryStep(pythonTrack, state.tracks.python, state.rpg, state.pendingSprintReview);
+    const talk = getActiveStoryStep(pythonTrack, state.tracks.python, state.rpg, state.pendingSprintReview, state.logic);
     expect(talk.kind).toBe('talk_to_npc');
     if (talk.kind === 'talk_to_npc') expect(talk.ticket.id).toBe('NP-101');
 
     state = reducer(state, { type: 'ACCEPT_STORY_MISSION', ticketId: 'NP-101' });
-    const usePc = getActiveStoryStep(pythonTrack, state.tracks.python, state.rpg, state.pendingSprintReview);
+    const usePc = getActiveStoryStep(pythonTrack, state.tracks.python, state.rpg, state.pendingSprintReview, state.logic);
     expect(usePc.kind).toBe('use_station');
     if (usePc.kind === 'use_station') expect(usePc.stationId).toBe('player_pc');
 
     // Ship NP-101 -> outro plays first
     state = reducer(state, { type: 'RECORD_EVALUATION', ticketId: 'NP-101', evaluation: approvedPr });
     state = reducer(state, { type: 'MERGE_AND_DEPLOY', ticketId: 'NP-101' });
-    const outro = getActiveStoryStep(pythonTrack, state.tracks.python, state.rpg, state.pendingSprintReview);
+    const outro = getActiveStoryStep(pythonTrack, state.tracks.python, state.rpg, state.pendingSprintReview, state.logic);
     expect(outro.kind).toBe('mission_outro');
     state = reducer(state, { type: 'MARK_MISSION_OUTRO_SEEN', ticketId: 'NP-101' });
 
@@ -75,7 +93,7 @@ describe('storyData & storySelectors', () => {
     }
 
     expect(getProductionHealth(pythonTrack, state.tracks.python)).toBe(42);
-    const p0Talk = getActiveStoryStep(pythonTrack, state.tracks.python, state.rpg, state.pendingSprintReview);
+    const p0Talk = getActiveStoryStep(pythonTrack, state.tracks.python, state.rpg, state.pendingSprintReview, state.logic);
     expect(p0Talk.kind).toBe('talk_to_npc');
     if (p0Talk.kind === 'talk_to_npc') {
       expect(p0Talk.ticket.id).toBe('NP-105');
@@ -89,10 +107,14 @@ describe('storyData & storySelectors', () => {
       state = reducer(state, { type: 'MERGE_AND_DEPLOY', ticketId: id });
     }
     expect(getProductionHealth(pythonTrack, state.tracks.python)).toBe(100);
-    expect(getActiveStoryStep(pythonTrack, state.tracks.python, state.rpg, state.pendingSprintReview).kind).toBe('mission_outro');
+    expect(
+      getActiveStoryStep(pythonTrack, state.tracks.python, state.rpg, state.pendingSprintReview, state.logic).kind,
+    ).toBe('mission_outro');
 
     state = reducer(state, { type: 'MARK_MISSION_OUTRO_SEEN', ticketId: 'NP-104' });
     state = reducer(state, { type: 'MARK_MISSION_OUTRO_SEEN', ticketId: 'NP-105' });
-    expect(getActiveStoryStep(pythonTrack, state.tracks.python, state.rpg, state.pendingSprintReview).kind).toBe('chapter_promotion');
+    expect(
+      getActiveStoryStep(pythonTrack, state.tracks.python, state.rpg, state.pendingSprintReview, state.logic).kind,
+    ).toBe('chapter_promotion');
   });
 });

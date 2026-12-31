@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { pythonTrack } from './data/tracks/python';
 import { TRACK_ROADMAP } from './data/tracks/catalog';
+import { LOGIC_CHAPTER_CONFIG, LOGIC_PHASES } from './data/logic/logicPhases';
 import {
   AMBIENT_NPC_LINES,
   CHAPTER_CONFIGS,
@@ -13,6 +14,11 @@ import {
   loadGameState,
   saveGameState,
 } from './core/persistence';
+import {
+  getLogicStats,
+  getNextLogicPhase,
+  isInternshipUnlocked,
+} from './core/logicSelectors';
 import {
   computeTrackStats,
   getActiveIncident,
@@ -30,7 +36,11 @@ import {
   type EngineStatus,
   type PythonRunnerClient,
 } from './runtime/pythonRunner';
-import type { PersonaId, PipelineStageStatus } from './types/domain';
+import type {
+  PersonaId,
+  PipelineStageStatus,
+  RawEvaluationResponse,
+} from './types/domain';
 import type { DialogueChoice, DialogueLine, StationId } from './types/rpg';
 import type { NearbyInteractable } from './rpg/officeMap';
 import type { OfficeWorldSignals } from './rpg/pixelSprites';
@@ -44,6 +54,7 @@ import {
 import { DialogueBox } from './components/rpg/DialogueBox';
 import { ChapterIntroOverlay } from './components/rpg/ChapterIntroOverlay';
 import { MissionTerminalModal } from './components/rpg/MissionTerminalModal';
+import { LogicAcademyModal } from './components/rpg/LogicAcademyModal';
 import { TabletOverlay } from './components/rpg/TabletOverlay';
 import { SprintReviewModal } from './components/SprintReviewModal';
 import { BackupModal } from './components/BackupModal';
@@ -76,6 +87,13 @@ export default function App() {
   );
   const [backupOpen, setBackupOpen] = useState(false);
   const [tabletOpen, setTabletOpen] = useState(false);
+  const [logicModalOpen, setLogicModalOpen] = useState(false);
+  const [activeLogicPhaseId, setActiveLogicPhaseId] = useState<string>(
+    () => getNextLogicPhase(initialLoad.state.logic).id,
+  );
+  const [logicEvaluation, setLogicEvaluation] =
+    useState<RawEvaluationResponse | null>(null);
+  const [logicRunning, setLogicRunning] = useState(false);
   const [activeDialogue, setActiveDialogue] = useState<ActiveDialogue | null>(null);
   const [fastTravelRequest, setFastTravelRequest] = useState<FastTravelRequest | null>(null);
   const [floatingToast, setFloatingToast] = useState<string | null>(null);
@@ -140,10 +158,21 @@ export default function App() {
     () => computeTrackStats(pythonTrack, progress),
     [progress],
   );
-  const maxXp = useMemo(
-    () => pythonTrack.tickets.reduce((acc, t) => acc + t.xp + t.cleanCodeBonusXp, 0),
-    [],
+  const logicStats = useMemo(
+    () => getLogicStats(state.logic),
+    [state.logic],
   );
+  const inLogicChapter = useMemo(
+    () => !isInternshipUnlocked(state.logic),
+    [state.logic],
+  );
+  const maxXp = useMemo(
+    () =>
+      pythonTrack.tickets.reduce((acc, t) => acc + t.xp + t.cleanCodeBonusXp, 0) +
+      logicStats.maxLogicXp,
+    [logicStats.maxLogicXp],
+  );
+  const combinedXp = stats.totalXp + logicStats.logicXp;
   const activeIncident = useMemo(
     () => getActiveIncident(pythonTrack, progress),
     [progress],
@@ -161,8 +190,9 @@ export default function App() {
         progress,
         state.rpg,
         state.pendingSprintReview,
+        state.logic,
       ),
-    [progress, state.rpg, state.pendingSprintReview],
+    [progress, state.rpg, state.pendingSprintReview, state.logic],
   );
   const productionHealth = useMemo(
     () => getProductionHealth(pythonTrack, progress),
@@ -175,6 +205,14 @@ export default function App() {
     if (progress.currentSprint > 1) return true;
     if (state.rpg.acceptedTicketIds.length > 0) return true;
     if (state.rpg.seenChapterIntros.length > 0) return true;
+    if (
+      state.logic.introSeen ||
+      state.logic.completedPhaseIds.length > 0 ||
+      state.logic.reasoningSolvedIds.length > 0 ||
+      state.logic.skippedToInternship
+    ) {
+      return true;
+    }
     return Object.values(progress.ticketProgress).some(
       (tp) => tp.status !== 'todo' && tp.status !== 'backlog',
     );
@@ -183,6 +221,10 @@ export default function App() {
     progress.ticketProgress,
     state.rpg.acceptedTicketIds.length,
     state.rpg.seenChapterIntros.length,
+    state.logic.introSeen,
+    state.logic.completedPhaseIds.length,
+    state.logic.reasoningSolvedIds.length,
+    state.logic.skippedToInternship,
   ]);
 
   const selectedTicket = useMemo(
@@ -204,13 +246,22 @@ export default function App() {
     ? pythonTrack.sprints.find((s) => s.number === state.pendingSprintReview) ?? null
     : null;
 
+  const showLogicIntro =
+    state.rpg.started &&
+    storyStep.kind === 'logic_intro' &&
+    activeDialogue === null &&
+    !logicModalOpen;
   const showChapterIntro =
-    state.rpg.started && storyStep.kind === 'chapter_intro' && activeDialogue === null;
+    state.rpg.started &&
+    storyStep.kind === 'chapter_intro' &&
+    activeDialogue === null &&
+    !logicModalOpen;
   const showPromotion =
     state.rpg.started &&
     storyStep.kind === 'chapter_promotion' &&
     pendingSprintDef !== null &&
-    activeDialogue === null;
+    activeDialogue === null &&
+    !logicModalOpen;
 
   // Play P0 incident alarm once when a new active incident appears.
   useEffect(() => {
@@ -376,11 +427,123 @@ export default function App() {
     [selectedTicket, selectedTicketProgress, dispatch],
   );
 
+  const closeLogicAcademy = useCallback(() => {
+    runEpochRef.current += 1;
+    setLogicRunning(false);
+    setLogicEvaluation(null);
+    setLogicModalOpen(false);
+  }, []);
+
+  const openLogicAcademy = useCallback(
+    (phaseId?: string) => {
+      runEpochRef.current += 1;
+      setPipelinePreview(null);
+      setIsRunning(false);
+      setLogicRunning(false);
+      setLogicEvaluation(null);
+      setTabletOpen(false);
+      setActiveDialogue(null);
+      setActiveLogicPhaseId(phaseId ?? getNextLogicPhase(state.logic).id);
+      setLogicModalOpen(true);
+    },
+    [state.logic],
+  );
+
+  const handleSelectLogicPhase = useCallback((phaseId: string) => {
+    runEpochRef.current += 1;
+    setLogicRunning(false);
+    setLogicEvaluation(null);
+    setActiveLogicPhaseId(phaseId);
+  }, []);
+
+  const handleSkipLogicAcademy = useCallback(() => {
+    runEpochRef.current += 1;
+    setLogicRunning(false);
+    setLogicEvaluation(null);
+    setLogicModalOpen(false);
+    setTabletOpen(false);
+    setActiveDialogue(null);
+    playSfx('accept', state.rpg.muted);
+    dispatch({ type: 'SKIP_LOGIC_ACADEMY' });
+  }, [dispatch, state.rpg.muted]);
+
+  const executeLogicPhase = useCallback(
+    async (phaseId: string) => {
+      const phase = LOGIC_PHASES.find((p) => p.id === phaseId);
+      if (!phase || !runnerRef.current) return;
+      const code = state.logic.drafts[phase.id] ?? phase.codeChallenge.starterCode;
+      const epoch = ++runEpochRef.current;
+
+      setLogicRunning(true);
+      try {
+        const raw = await runnerRef.current.run({
+          code,
+          tests: phase.codeChallenge.tests,
+          mode: 'local',
+          reviewRules: [],
+          timeoutMs: 4000,
+        });
+        if (epoch !== runEpochRef.current) return;
+        setLogicEvaluation(raw);
+
+        const allPassed =
+          raw.status === 'ok' &&
+          raw.tests.length > 0 &&
+          raw.tests.every((t) => t.passed);
+
+        if (allPassed && state.logic.reasoningSolvedIds.includes(phase.id)) {
+          const alreadyDone = state.logic.completedPhaseIds.includes(phase.id);
+          dispatch({ type: 'COMPLETE_LOGIC_PHASE', phaseId: phase.id });
+          if (!alreadyDone) {
+            const willFinishAll =
+              state.logic.completedPhaseIds.length + 1 >= LOGIC_PHASES.length;
+            playSfx(willFinishAll ? 'promote' : 'deploy', state.rpg.muted);
+            setFloatingToast(
+              willFinishAll
+                ? `+${phase.xp} XP • Academia de Lógica concluída! Cap. 1 liberado.`
+                : `+${phase.xp} XP • Fase ${phase.id} concluída!`,
+            );
+          }
+        }
+      } catch (err) {
+        if (epoch !== runEpochRef.current) return;
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Erro inesperado ao executar o motor Python.';
+        setLogicEvaluation({
+          requestId: `logic-err-${epoch}`,
+          status: 'runtime_error',
+          stdout: '',
+          stderr: '',
+          traceback: message,
+          tests: [],
+          findings: [],
+          totalDurationMs: 0,
+        });
+      } finally {
+        if (epoch === runEpochRef.current) {
+          setLogicRunning(false);
+        }
+      }
+    },
+    [
+      state.logic.drafts,
+      state.logic.reasoningSolvedIds,
+      state.logic.completedPhaseIds,
+      state.rpg.muted,
+      dispatch,
+    ],
+  );
+
   const handleOpenTicket = useCallback(
     (ticketId: string) => {
       runEpochRef.current += 1;
       setPipelinePreview(null);
       setIsRunning(false);
+      setLogicRunning(false);
+      setLogicEvaluation(null);
+      setLogicModalOpen(false);
       setTabletOpen(false);
       setActiveDialogue(null);
       dispatch({ type: 'OPEN_TICKET', ticketId });
@@ -395,8 +558,12 @@ export default function App() {
       runEpochRef.current += 1;
       setPipelinePreview(null);
       setIsRunning(false);
+      setLogicRunning(false);
+      setLogicEvaluation(null);
+      setLogicModalOpen(false);
       setTabletOpen(false);
       setActiveDialogue(null);
+      setActiveLogicPhaseId(getNextLogicPhase(res.state.logic).id);
       dispatch({ type: 'IMPORT_STATE', state: res.state });
       return { ok: true as const };
     },
@@ -407,9 +574,13 @@ export default function App() {
     runEpochRef.current += 1;
     setPipelinePreview(null);
     setIsRunning(false);
+    setLogicRunning(false);
+    setLogicEvaluation(null);
+    setLogicModalOpen(false);
     setTabletOpen(false);
     setActiveDialogue(null);
     setBackupOpen(false);
+    setActiveLogicPhaseId(LOGIC_PHASES[0].id);
     dispatch({ type: 'RESET_CAREER' });
   }, [dispatch]);
 
@@ -428,6 +599,11 @@ export default function App() {
   const handleOfficeInteract = useCallback(
     (target: NearbyInteractable) => {
       if (target.kind === 'npc') {
+        if (storyStep.kind === 'logic_training' && target.id === 'helena') {
+          openLogicAcademy(storyStep.nextPhaseId);
+          return;
+        }
+
         if (
           storyStep.kind === 'talk_to_npc' &&
           storyStep.npcId === target.id
@@ -482,6 +658,11 @@ export default function App() {
 
       // Station interactions
       if (target.id === 'player_pc') {
+        if (storyStep.kind === 'logic_training') {
+          openLogicAcademy(storyStep.nextPhaseId);
+          return;
+        }
+
         if (
           storyStep.kind === 'use_station' &&
           storyStep.stationId === 'player_pc'
@@ -564,6 +745,7 @@ export default function App() {
       state.rpg.muted,
       dispatch,
       handleOpenTicket,
+      openLogicAcademy,
     ],
   );
 
@@ -625,7 +807,12 @@ export default function App() {
   let objectiveTargetKind: 'npc' | 'station' | null = null;
   let objectiveUrgent = false;
 
-  if (storyStep.kind === 'talk_to_npc') {
+  if (storyStep.kind === 'logic_training') {
+    objectiveLabel = `Academia de Lógica (${storyStep.completedCount}/${storyStep.totalCount})`;
+    objectiveTargetId = 'helena';
+    objectiveTargetKind = 'npc';
+    objectiveUrgent = false;
+  } else if (storyStep.kind === 'talk_to_npc') {
     objectiveLabel = storyStep.story.objectiveBeforeAccept;
     objectiveTargetId = storyStep.npcId;
     objectiveTargetKind = 'npc';
@@ -640,22 +827,29 @@ export default function App() {
   }
 
   const canFastTravel =
-    objectiveTargetId !== null && objectiveTargetKind !== null;
+    storyStep.kind === 'logic_training' ||
+    (objectiveTargetId !== null && objectiveTargetKind !== null);
 
   const handleFastTravel = useCallback(() => {
+    if (storyStep.kind === 'logic_training') {
+      openLogicAcademy(storyStep.nextPhaseId);
+      return;
+    }
     if (!objectiveTargetId || !objectiveTargetKind) return;
     setFastTravelRequest({
       seq: ++fastTravelSeqRef.current,
       targetId: objectiveTargetId,
       kind: objectiveTargetKind,
     });
-  }, [objectiveTargetId, objectiveTargetKind]);
+  }, [storyStep, openLogicAcademy, objectiveTargetId, objectiveTargetKind]);
 
   const officeDisabled = Boolean(
     activeDialogue ||
       terminalOpen ||
+      logicModalOpen ||
       tabletOpen ||
       backupOpen ||
+      showLogicIntro ||
       showChapterIntro ||
       showPromotion,
   );
@@ -680,7 +874,7 @@ export default function App() {
         <TitleScreen
           hasSavedProgress={hasSavedProgress}
           savedPlayerName={state.rpg.playerName}
-          savedRank={stats.rank}
+          savedRank={inLogicChapter ? 'Trainee' : stats.rank}
           savedCompleted={stats.completedCount}
           savedTotal={stats.totalCount}
           onContinue={() => {
@@ -691,6 +885,10 @@ export default function App() {
             runEpochRef.current += 1;
             setPipelinePreview(null);
             setIsRunning(false);
+            setLogicRunning(false);
+            setLogicEvaluation(null);
+            setLogicModalOpen(false);
+            setActiveLogicPhaseId(LOGIC_PHASES[0].id);
             setTabletOpen(false);
             setActiveDialogue(null);
             playSfx('accept', state.rpg.muted);
@@ -712,12 +910,14 @@ export default function App() {
   return (
     <div className="flex h-full min-h-screen flex-col bg-[#302033] text-[#38243a]">
       <GameHud
-        chapterNumber={progress.currentSprint}
-        chapterTitle={chapterConfig.title}
+        chapterNumber={inLogicChapter ? 0 : progress.currentSprint}
+        chapterTitle={inLogicChapter ? LOGIC_CHAPTER_CONFIG.title : chapterConfig.title}
         playerName={state.rpg.playerName}
-        rank={stats.rank}
-        totalXp={stats.totalXp}
+        rank={inLogicChapter ? 'Trainee' : stats.rank}
+        totalXp={combinedXp}
         maxXp={maxXp}
+        logicCompleted={logicStats.completedCount}
+        logicTotal={logicStats.totalCount}
         productionHealth={productionHealth}
         squadTrust={state.rpg.squadTrust}
         objectiveLabel={objectiveLabel}
@@ -727,9 +927,11 @@ export default function App() {
         engineStatus={engineStatus}
         engineErrorMessage={engineError}
         onFastTravel={handleFastTravel}
+        onOpenLogicAcademy={() => openLogicAcademy()}
         onToggleMute={() => dispatch({ type: 'TOGGLE_MUTE' })}
         onOpenTablet={() => setTabletOpen(true)}
         onReturnTitle={() => {
+          closeLogicAcademy();
           setTabletOpen(false);
           setActiveDialogue(null);
           setBackupOpen(false);
@@ -742,7 +944,7 @@ export default function App() {
 
       <OfficeCanvas
         currentSprint={progress.currentSprint}
-        themeMode={chapterConfig.themeMode}
+        themeMode={inLogicChapter ? LOGIC_CHAPTER_CONFIG.themeMode : chapterConfig.themeMode}
         incidentActive={activeIncident !== null}
         avatarId={state.rpg.avatarId}
         muted={state.rpg.muted}
@@ -756,11 +958,32 @@ export default function App() {
         onOpenTablet={() => setTabletOpen(true)}
       />
 
+      {showLogicIntro && storyStep.kind === 'logic_intro' && (
+        <ChapterIntroOverlay
+          chapter={storyStep.chapter}
+          onStart={() => {
+            const chapter = storyStep.chapter;
+            dispatch({ type: 'MARK_LOGIC_INTRO_SEEN' });
+            playSfx('accept', state.rpg.muted);
+            setActiveDialogue({
+              key: 'chapter:0',
+              lines: chapter.openingLines,
+              finishLabel: 'Abrir Academia de Lógica',
+              onComplete: () => {
+                setActiveDialogue(null);
+                openLogicAcademy();
+              },
+            });
+          }}
+        />
+      )}
+
       {showChapterIntro && storyStep.kind === 'chapter_intro' && (
         <ChapterIntroOverlay
           chapter={storyStep.chapter}
           onStart={() => {
             const chapter = storyStep.chapter;
+            if (chapter.number === 0) return;
             dispatch({ type: 'MARK_CHAPTER_INTRO_SEEN', chapter: chapter.number });
             playSfx('accept', state.rpg.muted);
             setActiveDialogue({
@@ -773,7 +996,7 @@ export default function App() {
         />
       )}
 
-      {activeDialogue && !terminalOpen && (
+      {activeDialogue && !terminalOpen && !logicModalOpen && (
         <DialogueBox
           key={activeDialogue.key}
           lines={activeDialogue.lines}
@@ -787,6 +1010,33 @@ export default function App() {
           onFinish={activeDialogue.onComplete}
         />
       )}
+
+      <LogicAcademyModal
+        open={logicModalOpen}
+        logic={state.logic}
+        engineStatus={engineStatus}
+        isRunning={logicRunning}
+        activePhaseId={activeLogicPhaseId}
+        evaluation={logicEvaluation}
+        onSelectPhase={handleSelectLogicPhase}
+        onSolveReasoning={(phaseId) => {
+          playSfx('accept', state.rpg.muted);
+          dispatch({ type: 'SOLVE_LOGIC_REASONING', phaseId });
+        }}
+        onChangeCode={(phaseId, code) =>
+          dispatch({ type: 'UPDATE_LOGIC_DRAFT', phaseId, code })
+        }
+        onResetCode={(phaseId) => {
+          setLogicEvaluation(null);
+          dispatch({ type: 'RESET_LOGIC_DRAFT', phaseId });
+        }}
+        onRequestHint={(phaseId) =>
+          dispatch({ type: 'REQUEST_LOGIC_HINT', phaseId })
+        }
+        onVerifyCode={(phaseId) => void executeLogicPhase(phaseId)}
+        onSkipToInternship={handleSkipLogicAcademy}
+        onClose={closeLogicAcademy}
+      />
 
       {terminalOpen && selectedTicket && selectedTicketProgress && (
         <MissionTerminalModal
@@ -819,6 +1069,7 @@ export default function App() {
         open={tabletOpen}
         track={pythonTrack}
         progress={progress}
+        logic={state.logic}
         roadmap={TRACK_ROADMAP}
         messages={chatMessages}
         activeChannelId={state.activeChannelId}
@@ -829,6 +1080,7 @@ export default function App() {
         }
         onDismissDaily={() => dispatch({ type: 'DISMISS_DAILY' })}
         onOpenTicket={handleOpenTicket}
+        onOpenLogicAcademy={() => openLogicAcademy()}
         onOpenBackup={() => setBackupOpen(true)}
       />
 

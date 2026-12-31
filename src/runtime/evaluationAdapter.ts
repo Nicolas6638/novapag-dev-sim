@@ -33,7 +33,7 @@ export function buildTimeoutResponse(
 
 function redactQaOutcome(outcome: RawTestOutcome, tier: RankTier): RawTestOutcome {
   if (outcome.passed) return outcome;
-  if (tier === 'Estagiário' || tier === 'Júnior') {
+  if (tier === 'Trainee' || tier === 'Estagiário' || tier === 'Júnior') {
     return outcome;
   }
   if (outcome.message?.startsWith('Tempo excedido:')) {

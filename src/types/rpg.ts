@@ -41,7 +41,7 @@ export interface MissionStoryConfig {
 }
 
 export interface ChapterConfig {
-  number: 1 | 2 | 3 | 4;
+  number: 0 | 1 | 2 | 3 | 4;
   codeName: string;
   title: string;
   subtitle: string;

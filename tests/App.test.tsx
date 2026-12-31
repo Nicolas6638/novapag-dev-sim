@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { RawEvaluationResponse } from '../src/types/domain';
 
 const mockRun = vi.fn<() => Promise<RawEvaluationResponse>>();
@@ -23,7 +23,7 @@ function revealDialogueLine() {
   }
 }
 
-async function startCampaignToOffice(name = 'Marina') {
+async function startCampaignToChapter0(name = 'Marina') {
   render(<App />);
   expect(screen.getByText(/NovaPag:/i)).toBeInTheDocument();
   expect(screen.getByText(/Código em Produção/i)).toBeInTheDocument();
@@ -33,10 +33,33 @@ async function startCampaignToOffice(name = 'Marina') {
   fireEvent.click(screen.getByRole('button', { name: /Âmbar/i }));
   fireEvent.click(screen.getByRole('button', { name: /Começar Jornada/i }));
 
+  expect(screen.getByText('CAPÍTULO 0')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Iniciar Capítulo/i }));
+
+  // Advance the 3 opening Chapter 0 dialogue lines
+  for (let i = 0; i < 3; i += 1) {
+    revealDialogueLine();
+    const nextBtn = screen.getByRole('button', {
+      name: /Próximo|Abrir Academia de Lógica/i,
+    });
+    fireEvent.click(nextBtn);
+  }
+
+  expect(
+    screen.getByRole('dialog', { name: /Academia de Lógica de Programação/i }),
+  ).toBeInTheDocument();
+}
+
+async function startCampaignToOffice(name = 'Marina') {
+  await startCampaignToChapter0(name);
+
+  // Skip Chapter 0 warm-up to enter Chapter 1 (Estagiário)
+  fireEvent.click(screen.getByRole('button', { name: /Pular para Estagiário/i }));
+
   expect(screen.getByText('CAPÍTULO 1')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Iniciar Capítulo/i }));
 
-  // Advance the 3 opening chapter dialogue lines
+  // Advance the 3 opening Chapter 1 dialogue lines
   for (let i = 0; i < 3; i += 1) {
     revealDialogueLine();
     const nextBtn = screen.getByRole('button', { name: /Próximo|Vamos lá!/i });
@@ -66,6 +89,62 @@ beforeEach(() => {
 });
 
 describe('App RPG 2D integration flow', () => {
+  it('runs Chapter 0 Logic Academy with reasoning gate, wrong feedback, Python check, HUD bar update, Tablet gate, and transition to Chapter 1', async () => {
+    mockRun.mockResolvedValueOnce({
+      requestId: 'mock-logic-1',
+      status: 'ok',
+      stdout: '',
+      stderr: '',
+      tests: [
+        { id: 'l01-1', label: 'Compra simples (3 itens de R$ 10,50)', scenario: 'ok', hidden: false, passed: true, durationMs: 1 },
+        { id: 'l01-2', label: 'Arredondamento de centavos', scenario: 'ok', hidden: false, passed: true, durationMs: 1 },
+        { id: 'l01-3', label: 'Quantidade zero ou negativa retorna 0.0', scenario: 'ok', hidden: false, passed: true, durationMs: 1 },
+      ],
+      findings: [],
+      totalDurationMs: 2,
+    });
+
+    await startCampaignToChapter0('Nicolas');
+
+    // Etapa 2 must stay locked until Etapa 1 reasoning puzzle is solved
+    expect(screen.queryByRole('button', { name: /Verificar Código/i })).not.toBeInTheDocument();
+
+    // Pick wrong answer first -> feedback appears and Etapa 2 stays locked
+    fireEvent.click(screen.getByRole('button', { name: /650/i }));
+    expect(screen.getByText(/Por que não\?/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Verificar Código/i })).not.toBeInTheDocument();
+
+    // Pick right answer -> Etapa 2 unlocks
+    fireEvent.click(screen.getByRole('button', { name: /^A\s*160$/i }));
+    expect(screen.getByText(/Raciocínio confirmado!/i)).toBeInTheDocument();
+
+    const verifyBtn = await screen.findByRole('button', { name: /Verificar Código/i });
+    await waitFor(() => expect(verifyBtn).toBeEnabled());
+    fireEvent.click(verifyBtn);
+
+    const logicDialog = screen.getByRole('dialog', {
+      name: /Academia de Lógica de Programação/i,
+    });
+    expect(await within(logicDialog).findByText(/Fase L0-1 concluída!/i)).toBeInTheDocument();
+    expect(within(logicDialog).getByText(/Lógica 1\/6/i)).toBeInTheDocument();
+
+    // Back to office -> HUD shows CAP. 0, Trainee, and Lógica 1/6
+    fireEvent.click(screen.getByRole('button', { name: /Voltar ao Escritório/i }));
+    expect(screen.getByText(/CAP\. 0/i)).toBeInTheDocument();
+    expect(screen.getByText(/Trainee/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Lógica 1\/6/i })).toBeInTheDocument();
+
+    // Tablet shows Chapter 0 lock banner and Sprint 1 ticket disabled
+    fireEvent.click(screen.getByRole('button', { name: /Tablet/i }));
+    expect(screen.getByText(/Capítulo 0 em andamento \(1\/6\)/i)).toBeInTheDocument();
+    expect(screen.getByText('NP-101').closest('button')).toBeDisabled();
+
+    // Open Logic Academy from Tablet and skip to Chapter 1
+    fireEvent.click(screen.getByRole('button', { name: /Ir para Academia de Lógica/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Pular para Estagiário/i }));
+    expect(screen.getByText('CAPÍTULO 1')).toBeInTheDocument();
+  });
+
   it('runs full story loop from title screen through chapter intro, branching choice, mission terminal, deploy, and outro', async () => {
     await startCampaignToOffice('Marina');
 

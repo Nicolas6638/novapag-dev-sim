@@ -1,12 +1,15 @@
 import type {
   AvatarId,
   GameState,
+  LogicProgressState,
   RpgProgressState,
   TrackDefinition,
   TrackId,
   TrackProgressState,
 } from '../types/domain';
 import { TRACK_ROADMAP } from '../data/tracks/catalog';
+import { LOGIC_PHASES } from '../data/logic/logicPhases';
+import { createDefaultLogicState } from './logicSelectors';
 import { createDefaultRpgState, createInitialState } from './stateReducer';
 
 export const STORAGE_KEY = 'novapag-dev-sim:state';
@@ -162,6 +165,64 @@ function migrateRpgFromTrackProgress(progress: TrackProgressState): RpgProgressS
   };
 }
 
+function hasExistingCampaignProgress(
+  progress: TrackProgressState | undefined,
+  rpg: RpgProgressState,
+): boolean {
+  if (rpg.acceptedTicketIds.length > 0 || rpg.seenChapterIntros.length > 0) {
+    return true;
+  }
+  if (!progress) return false;
+  if (progress.currentSprint > 1) return true;
+  return Object.values(progress.ticketProgress).some(
+    (tp) => tp.status !== 'todo' && tp.status !== 'backlog',
+  );
+}
+
+function validateLogicState(raw: unknown): LogicProgressState | null {
+  if (!isRecord(raw)) return null;
+  if (typeof raw.introSeen !== 'boolean') return null;
+  if (typeof raw.skippedToInternship !== 'boolean') return null;
+  if (!isStringArray(raw.reasoningSolvedIds)) return null;
+  if (!isStringArray(raw.completedPhaseIds)) return null;
+  if (!isRecord(raw.drafts)) return null;
+  for (const val of Object.values(raw.drafts)) {
+    if (typeof val !== 'string') return null;
+  }
+  if (!isRecord(raw.hintsUsed)) return null;
+  for (const val of Object.values(raw.hintsUsed)) {
+    if (!isFiniteNonNegInt(val) || val > 2) return null;
+  }
+
+  const defaults = createDefaultLogicState();
+  const drafts: Record<string, string> = { ...defaults.drafts };
+  const hintsUsed: Record<string, number> = { ...defaults.hintsUsed };
+  for (const [k, v] of Object.entries(raw.drafts)) {
+    drafts[k] = v as string;
+  }
+  for (const [k, v] of Object.entries(raw.hintsUsed)) {
+    hintsUsed[k] = v as number;
+  }
+  // Ensure every current phase has a draft and hint entry forward-compatibly.
+  for (const phase of LOGIC_PHASES) {
+    if (!(phase.id in drafts)) {
+      drafts[phase.id] = phase.codeChallenge.starterCode;
+    }
+    if (!(phase.id in hintsUsed)) {
+      hintsUsed[phase.id] = 0;
+    }
+  }
+
+  return {
+    introSeen: raw.introSeen,
+    skippedToInternship: raw.skippedToInternship,
+    reasoningSolvedIds: [...raw.reasoningSolvedIds],
+    completedPhaseIds: [...raw.completedPhaseIds],
+    drafts,
+    hintsUsed,
+  };
+}
+
 function hydrateMissingTickets(state: GameState, track: TrackDefinition): GameState {
   const fresh = createInitialState(track).tracks[track.id];
   const existing = state.tracks[track.id];
@@ -254,6 +315,28 @@ export function importStateJson(
     rpg = validatedRpg;
   }
 
+  let logic: LogicProgressState;
+  if (parsed.logic === undefined) {
+    const legacyProgress = validatedTracks[track.id];
+    const hasProgress = hasExistingCampaignProgress(legacyProgress, rpg);
+    logic = hasProgress
+      ? {
+          ...createDefaultLogicState(),
+          introSeen: true,
+          skippedToInternship: true,
+        }
+      : createDefaultLogicState();
+  } else {
+    const validatedLogic = validateLogicState(parsed.logic);
+    if (!validatedLogic) {
+      return {
+        ok: false,
+        error: 'Dados da Academia de Lógica inválidos no backup.',
+      };
+    }
+    logic = validatedLogic;
+  }
+
   const activeView =
     schemaVersion === 2 &&
     typeof parsed.activeView === 'string' &&
@@ -273,6 +356,7 @@ export function importStateJson(
         : null,
     tracks: validatedTracks as Record<TrackId, TrackProgressState>,
     rpg,
+    logic,
     pendingSprintReview: isValidSprintNumber(parsed.pendingSprintReview)
       ? parsed.pendingSprintReview
       : null,

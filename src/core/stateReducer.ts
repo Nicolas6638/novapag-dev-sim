@@ -8,6 +8,11 @@ import type {
   TrackId,
   TrackProgressState,
 } from '../types/domain';
+import { LOGIC_PHASES } from '../data/logic/logicPhases';
+import {
+  createDefaultLogicState,
+  isInternshipUnlocked,
+} from './logicSelectors';
 import {
   getDailyKey,
   isSprintComplete,
@@ -34,7 +39,14 @@ export type GameAction =
   | { type: 'ACCEPT_STORY_MISSION'; ticketId: string }
   | { type: 'RECORD_STORY_CHOICE'; choiceKey: string; choiceId: string; trustDelta: number }
   | { type: 'MARK_MISSION_OUTRO_SEEN'; ticketId: string }
-  | { type: 'TOGGLE_MUTE' };
+  | { type: 'TOGGLE_MUTE' }
+  | { type: 'MARK_LOGIC_INTRO_SEEN' }
+  | { type: 'SOLVE_LOGIC_REASONING'; phaseId: string }
+  | { type: 'UPDATE_LOGIC_DRAFT'; phaseId: string; code: string }
+  | { type: 'RESET_LOGIC_DRAFT'; phaseId: string }
+  | { type: 'REQUEST_LOGIC_HINT'; phaseId: string }
+  | { type: 'COMPLETE_LOGIC_PHASE'; phaseId: string }
+  | { type: 'SKIP_LOGIC_ACADEMY' };
 
 export function createDefaultRpgState(): RpgProgressState {
   return {
@@ -90,6 +102,7 @@ export function createInitialState(track: TrackDefinition): GameState {
     selectedTicketId: null,
     tracks,
     rpg: createDefaultRpgState(),
+    logic: createDefaultLogicState(),
     pendingSprintReview: null,
     lastSavedAt: new Date().toISOString(),
   };
@@ -158,6 +171,9 @@ export function createGameReducer(track: TrackDefinition) {
         return { ...state, activeChannelId: action.channelId, lastSavedAt: now() };
 
       case 'OPEN_TICKET': {
+        if (!isInternshipUnlocked(state.logic)) {
+          return state;
+        }
         const ticket = findTicket(action.ticketId);
         if (!ticket) return state;
         const sprintTickets = track.tickets.filter(
@@ -389,6 +405,9 @@ export function createGameReducer(track: TrackDefinition) {
       }
 
       case 'ACCEPT_STORY_MISSION': {
+        if (!isInternshipUnlocked(state.logic)) {
+          return state;
+        }
         const ticket = findTicket(action.ticketId);
         if (!ticket) return state;
         const sprintTickets = track.tickets.filter(
@@ -466,6 +485,112 @@ export function createGameReducer(track: TrackDefinition) {
           rpg: {
             ...state.rpg,
             muted: !state.rpg.muted,
+          },
+          lastSavedAt: now(),
+        };
+
+      case 'MARK_LOGIC_INTRO_SEEN':
+        if (state.logic.introSeen) return state;
+        return {
+          ...state,
+          logic: {
+            ...state.logic,
+            introSeen: true,
+          },
+          lastSavedAt: now(),
+        };
+
+      case 'SOLVE_LOGIC_REASONING': {
+        const phase = LOGIC_PHASES.find((p) => p.id === action.phaseId);
+        if (!phase) return state;
+        if (state.logic.reasoningSolvedIds.includes(action.phaseId)) return state;
+        return {
+          ...state,
+          logic: {
+            ...state.logic,
+            reasoningSolvedIds: [...state.logic.reasoningSolvedIds, action.phaseId],
+          },
+          lastSavedAt: now(),
+        };
+      }
+
+      case 'UPDATE_LOGIC_DRAFT': {
+        const phase = LOGIC_PHASES.find((p) => p.id === action.phaseId);
+        if (!phase) return state;
+        return {
+          ...state,
+          logic: {
+            ...state.logic,
+            drafts: {
+              ...state.logic.drafts,
+              [action.phaseId]: action.code,
+            },
+          },
+          lastSavedAt: now(),
+        };
+      }
+
+      case 'RESET_LOGIC_DRAFT': {
+        const phase = LOGIC_PHASES.find((p) => p.id === action.phaseId);
+        if (!phase) return state;
+        return {
+          ...state,
+          logic: {
+            ...state.logic,
+            drafts: {
+              ...state.logic.drafts,
+              [action.phaseId]: phase.codeChallenge.starterCode,
+            },
+          },
+          lastSavedAt: now(),
+        };
+      }
+
+      case 'REQUEST_LOGIC_HINT': {
+        const phase = LOGIC_PHASES.find((p) => p.id === action.phaseId);
+        if (!phase) return state;
+        const currentHints = state.logic.hintsUsed[action.phaseId] ?? 0;
+        const nextHints = Math.min(2, currentHints + 1);
+        if (nextHints === currentHints) return state;
+        return {
+          ...state,
+          logic: {
+            ...state.logic,
+            hintsUsed: {
+              ...state.logic.hintsUsed,
+              [action.phaseId]: nextHints,
+            },
+          },
+          lastSavedAt: now(),
+        };
+      }
+
+      case 'COMPLETE_LOGIC_PHASE': {
+        const phase = LOGIC_PHASES.find((p) => p.id === action.phaseId);
+        if (!phase) return state;
+        if (!state.logic.reasoningSolvedIds.includes(action.phaseId)) {
+          return state;
+        }
+        if (state.logic.completedPhaseIds.includes(action.phaseId)) {
+          return state;
+        }
+        return {
+          ...state,
+          logic: {
+            ...state.logic,
+            completedPhaseIds: [...state.logic.completedPhaseIds, action.phaseId],
+          },
+          lastSavedAt: now(),
+        };
+      }
+
+      case 'SKIP_LOGIC_ACADEMY':
+        return {
+          ...state,
+          logic: {
+            ...state.logic,
+            introSeen: true,
+            skippedToInternship: true,
           },
           lastSavedAt: now(),
         };
